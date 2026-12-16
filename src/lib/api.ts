@@ -169,6 +169,7 @@ export type WeeklyReport = {
   wins: string[];
   next: string[];
   upcoming: { title: string; start: string; outside: boolean }[];
+  goals?: { name: string; unit: string; done: number; target: number }[];
 };
 
 /** The phone's local date as "YYYY-MM-DD" (the brief is stored per local day). */

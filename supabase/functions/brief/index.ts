@@ -1,4 +1,4 @@
-// Morning brief (07:00) and weekly report (Sunday 19:00) from the hourly timer,
+// Morning brief (07:00) and weekly report (Friday 19:00) from the hourly timer,
 // or "Make it now" from the Brief tab. Timer runs also send a notification.
 import { allowedUser, HttpError, isCronRequest, requireAllowedUser } from '../_shared/admin.ts';
 import { makeDailyBrief, makeWeeklyReport } from '../_shared/brief.ts';

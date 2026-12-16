@@ -125,3 +125,23 @@ describe('follow-ups', () => {
     expect(followupCandidate('t1', [sent('k@x.com', 5, 'Accepted: Sync @ Thu')], ME, NOW)).toBeNull();
   });
 });
+
+describe('calendar mail', () => {
+  it('is never a reply candidate', () => {
+    const subjects = [
+      'Invitation: Chalkpad sync @ Tue Dec 15, 2026 10:20pm',
+      'Updated invitation: Chalkpad Azneef - Rumman @ Tue Dec 15',
+      'Accepted: Weekly sync @ Thu',
+      'Declined: Lunch',
+      'Canceled event: Board call',
+      'Updated invitation with note: Review',
+    ];
+    for (const s of subjects) expect(isReplyCandidate([msg('Azneef <a@x.com>', { Subject: s })], ME)).toBe(false);
+  });
+  it('catches Google Calendar as sender', () => {
+    expect(isReplyCandidate([msg('Azneef <a@x.com>', { Subject: 'Sync', Sender: 'Google Calendar <calendar-notification@google.com>' })], ME)).toBe(false);
+  });
+  it('keeps normal mail about invitations', () => {
+    expect(isReplyCandidate([msg('Azneef <a@x.com>', { Subject: 'Re: your invitation to speak' })], ME)).toBe(true);
+  });
+});

@@ -14,7 +14,7 @@ type Thread = { id: string; messages: GmailMessage[] };
 export async function listReplyCandidates(token: string, myEmail: string, max = 30) {
   const q = encodeURIComponent('in:inbox newer_than:7d -from:me -category:promotions -category:social -category:updates -category:forums');
   const list = await gfetch<ThreadList>(token, `${API}/threads?q=${q}&maxResults=${max}`);
-  const meta = 'format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date'
+  const meta = 'format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=Sender'
     + '&metadataHeaders=List-Unsubscribe&metadataHeaders=List-Id&metadataHeaders=Auto-Submitted&metadataHeaders=Precedence';
   const threads = await Promise.all(
     (list.threads ?? []).map((t) => gfetch<Thread>(token, `${API}/threads/${t.id}?${meta}`)),

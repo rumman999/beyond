@@ -65,3 +65,11 @@ Google connections, drafts and logs from development are **not** carried over.
 - **Hourly timer `beyond-hourly`:** sends the 7:00 AM brief and the Sunday 7:00 PM weekly report in the `settings` timezone. See `svc_cron_hourly()` in `supabase/migrations/20261219000011_briefings_push.sql`.
 - **"Meeting soon" notification:** the 30-minute check sends it 30–75 minutes before meetings that have a prep note.
 - **News:** Google News RSS (free, no key) for up to 3 topics from Settings, 4 headlines each. Beyond shows headlines only; it doesn't read the articles.
+- **Weekly report:** goes out **Friday 7:00 PM** (Bangladesh weekend). Weeks run Saturday to Friday, for the report and for the Logbook goals.
+
+## Logbook
+- Goals live in the `goals` table: his own names, units and weekly targets, edited on the Track tab → Goals.
+- The `log` function turns one sentence into entries with rules (English, Bangla, Bangla digits). It asks the light AI tier only when the rules understand nothing.
+
+## Dev on a phone over wifi (optional)
+- The CORS rules allow `http://<private-ip>:8081` (the Expo dev server) so a phone on the same wifi can test. Sign-in from it needs `http://<ip>:8081/**` in Supabase → Authentication → URL Configuration → Redirect URLs. Remove both at handover if not needed (`supabase/functions/_shared/cors.ts`).

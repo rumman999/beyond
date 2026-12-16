@@ -8,6 +8,7 @@ import {
   callFunction, clockTime, emailTime, restingMessage, todayLocal, warmFunctions,
   type DailyBrief, type WeeklyReport,
 } from '@/lib/api';
+import { fmtAmount } from '@/lib/logbook';
 import { supabase } from '@/lib/supabase';
 
 type Tab = 'today' | 'week';
@@ -93,7 +94,7 @@ export default function Brief() {
         )
       ) : weekly === undefined ? <p className="text-sm text-ink-soft">Loading…</p>
       : weekly === null ? (
-        <Empty text="Your weekly report arrives on Sunday at 7:00 PM." busy={busy} onMake={makeNow} />
+        <Empty text="Your weekly report arrives on Friday at 7:00 PM." busy={busy} onMake={makeNow} />
       ) : (
         <WeekView report={weekly} footer={remake} />
       )}
@@ -241,7 +242,28 @@ function WeekView({ report, footer }: { report: Saved<WeeklyReport>; footer: Rea
           </div>
         ))}
       </div>
-      <p className="-mt-2 text-xs text-ink-soft">Goals and spending join this report when Logbook and Money are ready.</p>
+      {r.goals?.length ? (
+        <section className="flex flex-col gap-2">
+          <h2 className={H2}>Promises</h2>
+          <ul className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+            {r.goals.map((g) => {
+              const pct = Math.min(100, Math.round((g.done / g.target) * 100));
+              return (
+                <li key={g.name} className="flex flex-col gap-1">
+                  <span className="flex text-sm text-ink">
+                    <span className="flex-1">{g.name}</span>
+                    <span className="text-ink-soft">{fmtAmount(g.done)} / {fmtAmount(g.target)} {g.unit}</span>
+                  </span>
+                  <span className="h-2 overflow-hidden rounded-full bg-line">
+                    <span className={`block h-full rounded-full ${pct >= 100 ? 'bg-ok' : 'bg-coral'}`} style={{ width: `${pct}%` }} />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+      <p className="-mt-2 text-xs text-ink-soft">Spending joins this report when Money is ready.</p>
       {r.wins.length ? (
         <section className="flex flex-col gap-2">
           <h2 className={H2}>Wins</h2>

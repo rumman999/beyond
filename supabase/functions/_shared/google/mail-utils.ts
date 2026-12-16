@@ -120,7 +120,18 @@ export function clampTokens(text: string, maxTokens: number): string {
 
 const NO_REPLY = /(^|[._-])(no-?reply|do-?not-?reply|notifications?|mailer-daemon|bounce|alerts?|news(letter)?)([._@-]|$)/i;
 
+// Calendar mail: invitations, updates, answers and cancellations (Google Calendar, Outlook, Calendly…).
+export const CALENDAR_SUBJECT =
+  /^(invitation|updated invitation|invitation updated|new event|accepted|declined|tentative|tentatively accepted|canceled event|cancelled event|event canceled|event cancelled|canceled|cancelled)( with note)?\s*:/i;
+
+export function isCalendarMail(msg: GmailMessage): boolean {
+  if (CALENDAR_SUBJECT.test(header(msg, 'Subject').trim())) return true;
+  const sender = parseAddress(header(msg, 'Sender') || header(msg, 'From')).email;
+  return sender === 'calendar-notification@google.com' || sender.endsWith('@calendar.google.com');
+}
+
 export function isAutomated(msg: GmailMessage): boolean {
+  if (isCalendarMail(msg)) return true; // the calendar handles these; no email reply needed
   const from = parseAddress(header(msg, 'From')).email;
   if (NO_REPLY.test(from.split('@')[0])) return true;
   if (header(msg, 'List-Unsubscribe') || header(msg, 'List-Id')) return true;
@@ -206,7 +217,7 @@ export function parseAddressList(raw: string): { name: string; email: string }[]
 }
 
 // Calendar replies, out-of-office answers and similar mails I "sent" without writing them.
-const NOT_A_REAL_SEND = /^(accepted|declined|tentative|tentatively accepted|updated invitation|invitation|automatic reply|out of office|auto[- ]?reply)\b/i;
+const NOT_A_REAL_SEND = /^(automatic reply|out of office|auto[- ]?reply)\b/i;
 
 export type FollowupCandidate = {
   threadId: string;
@@ -234,7 +245,7 @@ export function followupCandidate(
   const sentAt = Number(last.internalDate ?? 0);
   if (!sentAt || now - sentAt < days * 86_400_000) return null;
   const subject = header(last, 'Subject') || header(messages[0], 'Subject') || '(no subject)';
-  if (NOT_A_REAL_SEND.test(subject.trim())) return null;
+  if (NOT_A_REAL_SEND.test(subject.trim()) || CALENDAR_SUBJECT.test(subject.trim())) return null;
   const to = parseAddressList(header(last, 'To'))
     .filter((a) => a.email !== me && !NO_REPLY.test(a.email.split('@')[0]));
   if (!to.length) return null;
