@@ -1,6 +1,6 @@
 import { ArrowUp, Mic, Square } from 'lucide-react';
-import { useRef, useState } from 'react';
-import { callFunction, restingMessage, type PendingAction } from '@/lib/api';
+import { useEffect, useRef, useState } from 'react';
+import { callFunction, restingMessage, warmFunctions, type PendingAction } from '@/lib/api';
 import { useRecorder } from '@/lib/useRecorder';
 import { Banner } from './Banner';
 import { EventCard } from './EventCard';
@@ -14,6 +14,11 @@ export function CommandBar({ onChanged }: { onChanged?: () => void }) {
   const [card, setCard] = useState<PendingAction | null>(null);
   const [message, setMessage] = useState<{ tone: 'info' | 'warn' | 'ok'; text: string; link?: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
+
+  // Wake the functions this bar uses while the user is still typing or speaking.
+  useEffect(() => {
+    warmFunctions('command', 'actions-decide', 'transcribe');
+  }, []);
 
   const recorder = useRecorder(async (clip) => {
     setPhase('transcribing');

@@ -109,3 +109,13 @@ export function formatWhen(start: string, end: string, allDay: boolean): string 
 }
 
 export const isEventAction = (type: string) => type === 'event_create' || type === 'event_move';
+
+/**
+ * Wakes Edge Functions in the background. Supabase puts idle functions to sleep and the first
+ * call then takes ~2 s longer; warming them when a screen opens hides that delay. No data is sent.
+ */
+export function warmFunctions(...names: string[]) {
+  const base = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  if (!base) return;
+  for (const n of names) fetch(`${base}/functions/v1/${n}?warm=1`, { method: 'POST' }).catch(() => {});
+}

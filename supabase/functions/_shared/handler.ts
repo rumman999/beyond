@@ -5,6 +5,8 @@ import { HttpError } from './admin.ts';
 export function handle(fn: (req: Request) => Promise<unknown>) {
   return async (req: Request): Promise<Response> => {
     if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) });
+    // "?warm=1" only boots the function (no sign-in, no data) so the next real call skips the ~2 s cold start.
+    if (new URL(req.url).searchParams.has('warm')) return json(req, { warm: true });
     try {
       return json(req, await fn(req));
     } catch (e) {

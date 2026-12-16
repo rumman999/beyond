@@ -5,7 +5,7 @@ import { Banner } from '@/components/Banner';
 import { NavLink } from '@/components/NavLink';
 import { Screen } from '@/components/Screen';
 import { EventCard } from '@/components/EventCard';
-import { callFunction, emailTime, isEventAction, restingMessage, type PendingAction, type TriageRow } from '@/lib/api';
+import { callFunction, emailTime, isEventAction, restingMessage, warmFunctions, type PendingAction, type TriageRow } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
 type ScanResult = { candidates: number; needs_reply_without_draft: number; drafted: number; ai_resting_until: string | null; busy?: boolean };
@@ -63,6 +63,7 @@ export default function Approve() {
   // from 6:30 AM to midnight by the server, or right away with the Check inbox button.
   useEffect(() => {
     load();
+    warmFunctions('actions-decide', 'draft-reply', 'inbox-scan');
   }, [load]);
 
   const decide = async (a: PendingAction, decision: 'approve' | 'skip') => {
