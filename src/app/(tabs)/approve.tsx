@@ -57,7 +57,7 @@ export default function Approve() {
   }, [load]);
 
   // Opening the screen only reads what's ready (no AI). The inbox is checked every 30 minutes
-  // from 8 AM to 10:30 PM by the server, or right away with the Check inbox button.
+  // from 6:30 AM to midnight by the server, or right away with the Check inbox button.
   useEffect(() => {
     load();
   }, [load]);
@@ -100,7 +100,7 @@ export default function Approve() {
         <span>{scanning ? 'Checking inbox…' : 'Check inbox'}</span>
       </button>
       {checkedAt && !scanning ? (
-        <p className="-mt-2 text-xs text-ink-soft">Last checked {emailTime(checkedAt)}. Checks every 30 min, 8 AM–10:30 PM.</p>
+        <p className="-mt-2 text-xs text-ink-soft">Last checked {emailTime(checkedAt)}. Checks every 30 min, 6:30 AM–12 AM.</p>
       ) : null}
 
       {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}

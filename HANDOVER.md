@@ -52,5 +52,5 @@ Google connections, drafts and logs from development are **not** carried over.
 
 ## Automatic inbox check
 - The deploy script sets this up on its own. It makes a new random scheduler secret on every run and stores it in the function secrets and in Vault. It needs `openssl`, which Git Bash includes.
-- The check runs every 30 minutes, 08:00–22:30 Asia/Dhaka. To change the times, edit the `cron.schedule` line in `supabase/migrations/20261217000006_inbox_cron.sql`; the times there are in UTC.
+- The check runs every 30 minutes from 06:30 to 00:00 (midnight) in the timezone set in `settings` (Asia/Dhaka by default). The quiet hours are set in `svc_cron_inbox_scan()` in `supabase/migrations/20261218000007_inbox_cron_hours.sql`.
 - To pause it, open the Supabase dashboard, go to Integrations → Cron, and turn off `beyond-inbox-scan`.
