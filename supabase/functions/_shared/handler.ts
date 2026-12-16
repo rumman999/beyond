@@ -8,6 +8,11 @@ export function handle(fn: (req: Request) => Promise<unknown>) {
     try {
       return json(req, await fn(req));
     } catch (e) {
+      // Every AI model is out of quota or cooling down: tell the app when to try again.
+      if ((e as Error).message === 'ai_resting') {
+        const until = (e as { until?: Date | null }).until;
+        return json(req, { error: 'ai_resting', until: until ? until.toISOString() : null }, 503);
+      }
       const status = e instanceof HttpError ? e.status : 500;
       if (status === 500) console.error(e);
       return json(req, { error: (e as Error).message }, status);

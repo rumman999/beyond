@@ -1,0 +1,185 @@
+// Pure email helpers (no imports): runs in Deno Edge Functions and in Node unit tests.
+
+export type Header = { name: string; value: string };
+
+export type GmailPart = {
+  mimeType?: string;
+  filename?: string;
+  headers?: Header[];
+  body?: { data?: string; size?: number; attachmentId?: string };
+  parts?: GmailPart[];
+};
+
+export type GmailMessage = {
+  id: string;
+  threadId: string;
+  labelIds?: string[];
+  snippet?: string;
+  internalDate?: string;
+  payload?: GmailPart;
+};
+
+export function header(msg: GmailMessage | GmailPart, name: string): string {
+  const headers = 'payload' in msg ? msg.payload?.headers : (msg as GmailPart).headers;
+  return headers?.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value ?? '';
+}
+
+/** "Karim Rahman <karim@x.com>" → { name: "Karim Rahman", email: "karim@x.com" } */
+export function parseAddress(raw: string): { name: string; email: string } {
+  const m = raw.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
+  if (m) return { name: m[1].trim() || m[2].trim(), email: m[2].trim().toLowerCase() };
+  const email = raw.trim().toLowerCase();
+  return { name: email, email };
+}
+
+// ---- base64url (Gmail bodies and raw messages) ----
+
+export function base64UrlDecode(data: string): string {
+  const b64 = data.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+export function base64UrlEncode(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64Encode(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+// ---- reading bodies ----
+
+function findPart(part: GmailPart | undefined, mime: string): GmailPart | undefined {
+  if (!part) return undefined;
+  if (part.mimeType === mime && part.body?.data) return part;
+  for (const p of part.parts ?? []) {
+    const hit = findPart(p, mime);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<(style|script)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|tr|h\d)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** Plain-text body of a message (prefers text/plain, falls back to HTML converted to text). */
+export function messageText(msg: GmailMessage): string {
+  const plain = findPart(msg.payload, 'text/plain');
+  if (plain?.body?.data) return base64UrlDecode(plain.body.data);
+  const html = findPart(msg.payload, 'text/html');
+  if (html?.body?.data) return htmlToText(base64UrlDecode(html.body.data));
+  if (msg.payload?.body?.data) return base64UrlDecode(msg.payload.body.data);
+  return msg.snippet ?? '';
+}
+
+/** Removes quoted history ("On … wrote:", "> lines") and common signatures. */
+export function stripQuotedAndSignature(text: string): string {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const out: string[] = [];
+  for (const line of lines) {
+    const t = line.trim();
+    if (/^On .{5,200}wrote:\s*$/i.test(t)) break; // Gmail/Apple quote header
+    if (/^-{2,}\s*Original Message\s*-{2,}/i.test(t)) break;
+    if (/^From:\s.+/i.test(t) && out.length > 0 && /^\s*$/.test(out[out.length - 1] ?? '')) break; // Outlook
+    if (/^(--|__)\s*$/.test(t)) break; // signature delimiter
+    if (/^Sent from my (iPhone|iPad|Android|Galaxy|mobile)/i.test(t)) break;
+    if (t.startsWith('>')) continue;
+    out.push(line);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Trims text to roughly `maxTokens` (≈4 chars/token), keeping the end where the latest message is. */
+export function clampTokens(text: string, maxTokens: number): string {
+  const max = maxTokens * 4;
+  return text.length <= max ? text : '…' + text.slice(text.length - max);
+}
+
+// ---- deciding what needs a reply (rules first, so the AI is only asked about real candidates) ----
+
+const NO_REPLY = /(^|[._-])(no-?reply|do-?not-?reply|notifications?|mailer-daemon|bounce|alerts?|news(letter)?)([._@-]|$)/i;
+
+export function isAutomated(msg: GmailMessage): boolean {
+  const from = parseAddress(header(msg, 'From')).email;
+  if (NO_REPLY.test(from.split('@')[0])) return true;
+  if (header(msg, 'List-Unsubscribe') || header(msg, 'List-Id')) return true;
+  const auto = header(msg, 'Auto-Submitted').toLowerCase();
+  if (auto && auto !== 'no') return true;
+  if (/bulk|list|junk/i.test(header(msg, 'Precedence'))) return true;
+  const labels = msg.labelIds ?? [];
+  if (labels.some((l) => ['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES', 'CATEGORY_FORUMS', 'SPAM'].includes(l))) {
+    return true;
+  }
+  return false;
+}
+
+/** A thread is a reply candidate when its latest message is from someone else and looks personal. */
+export function isReplyCandidate(messages: GmailMessage[], myEmail: string): boolean {
+  const last = messages[messages.length - 1];
+  if (!last) return false;
+  const from = parseAddress(header(last, 'From')).email;
+  if (from === myEmail.toLowerCase()) return false;
+  if ((last.labelIds ?? []).includes('SENT')) return false;
+  return !isAutomated(last);
+}
+
+// ---- building a reply ----
+
+function encodeHeader(value: string): string {
+  // RFC 2047 encoded-word for non-ASCII (e.g. Bangla subjects)
+  return /^[\x20-\x7E]*$/.test(value) ? value : `=?UTF-8?B?${base64Encode(value)}?=`;
+}
+
+export function replySubject(subject: string): string {
+  return /^re:/i.test(subject.trim()) ? subject.trim() : `Re: ${subject.trim()}`;
+}
+
+export type ReplyInput = {
+  from: string; // the signed-in user's address
+  to: string;
+  cc?: string;
+  subject: string;
+  body: string;
+  inReplyTo?: string; // Message-ID of the message being answered
+  references?: string; // existing References header
+};
+
+/** RFC 2822 reply, base64url-encoded for Gmail's messages.send `raw` field. */
+export function buildReplyRaw(r: ReplyInput): string {
+  const refs = [r.references, r.inReplyTo].filter(Boolean).join(' ').trim();
+  const lines = [
+    `From: ${r.from}`,
+    `To: ${r.to}`,
+    ...(r.cc ? [`Cc: ${r.cc}`] : []),
+    `Subject: ${encodeHeader(replySubject(r.subject))}`,
+    ...(r.inReplyTo ? [`In-Reply-To: ${r.inReplyTo}`] : []),
+    ...(refs ? [`References: ${refs}`] : []),
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    base64Encode(r.body.replace(/\r?\n/g, '\r\n')),
+  ];
+  return base64UrlEncode(lines.join('\r\n'));
+}
