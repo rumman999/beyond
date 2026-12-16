@@ -1,24 +1,17 @@
 {
   "expo": {
-    "name": "beyond",
+    "name": "Beyond",
     "slug": "beyond",
-    "version": "1.0.0",
+    "scheme": "beyond",
+    "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "ios": {
-      "supportsTablet": true
-    },
-    "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
-    },
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-router", "expo-status-bar"],
+    "experiments": { "typedRoutes": true },
     "web": {
+      "output": "static",
+      "bundler": "metro",
       "favicon": "./assets/favicon.png"
     }
   }

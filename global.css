@@ -1,0 +1,41 @@
+@import 'tailwindcss';
+
+/* Beyond palette — single source of truth. Retune the light-red shades here. */
+@theme {
+  --color-bg: #fffaf8;          /* warm off-white page */
+  --color-surface: #ffffff;     /* cards */
+  --color-line: #f1e4e1;        /* hairlines */
+  --color-ink: #2a1f1d;         /* main text */
+  --color-ink-soft: #6b5d5a;    /* secondary text (4.5:1 on bg) */
+  --color-rose: #ffecec;        /* highlight card bg (light red) */
+  --color-rose-line: #ffc9c9;   /* highlight card border */
+  --color-coral: #c8323a;       /* primary buttons — white text passes 4.5:1 */
+  --color-coral-press: #a8262d;
+  --color-sky: #e8f1fd;         /* calendar chips */
+  --color-sky-ink: #1d4f91;
+  --color-ok: #1f7a4d;
+
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #171211;
+    --color-surface: #221b1a;
+    --color-line: #3a2e2c;
+    --color-ink: #f6eeec;
+    --color-ink-soft: #b8a9a6;
+    --color-rose: #3a1f21;
+    --color-rose-line: #5c2d31;
+    --color-coral: #f0646b;
+    --color-coral-press: #ff7d83;
+    --color-sky: #1c2a3d;
+    --color-sky-ink: #9cc3f5;
+    --color-ok: #5fd39a;
+  }
+}
+
+html, body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); }
+/* iOS safe areas (viewport-fit=cover is set in +html.tsx) */
+.safe-top { padding-top: env(safe-area-inset-top); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
