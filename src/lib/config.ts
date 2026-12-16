@@ -1,5 +1,6 @@
 // Must match experiments.baseUrl in app.json (GitHub Pages serves the app under /beyond).
-export const BASE_PATH = '/beyond';
+// The dev server (localhost or phone over wifi) serves the app at the root.
+export const BASE_PATH = process.env.NODE_ENV === 'production' ? '/beyond' : '';
 
 export const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/gmail.modify',
