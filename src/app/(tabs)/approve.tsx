@@ -7,7 +7,7 @@ import { Screen } from '@/components/Screen';
 import { callFunction, emailTime, restingMessage, type PendingAction, type TriageRow } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
-type ScanResult = { candidates: number; needs_reply_without_draft: number; drafted: number; ai_resting_until: string | null };
+type ScanResult = { candidates: number; needs_reply_without_draft: number; drafted: number; ai_resting_until: string | null; busy?: boolean };
 
 export default function Approve() {
   const [pending, setPending] = useState<PendingAction[] | null>(null);
@@ -15,15 +15,18 @@ export default function Approve() {
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState<string | null>(null); // id of the row being worked on
   const [notice, setNotice] = useState<{ tone: 'info' | 'warn' | 'ok'; text: string } | null>(null);
+  const [checkedAt, setCheckedAt] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [{ data: acts, error: e1 }, { data: tri, error: e2 }] = await Promise.all([
+    const [{ data: acts, error: e1 }, { data: tri, error: e2 }, { data: st }] = await Promise.all([
       supabase.from('actions').select('id, type, title, payload, model, origin, created_at')
         .eq('status', 'pending').order('created_at', { ascending: false }),
       supabase.from('email_triage').select('thread_id, from_name, from_email, subject, snippet, reason, priority, received_at')
         .eq('status', 'open').eq('needs_reply', true).is('action_id', null)
         .order('priority', { ascending: true }).order('received_at', { ascending: false }).limit(20),
+      supabase.from('settings').select('inbox_checked_at').maybeSingle(),
     ]);
+    setCheckedAt(st?.inbox_checked_at ?? null);
     if (e1 || e2) setNotice({ tone: 'warn', text: `Couldn't load drafts: ${(e1 ?? e2)!.message}` });
     // Attach when each email arrived and why it was picked, then sort: important first, newest first.
     const list = (acts ?? []) as PendingAction[];
@@ -45,15 +48,19 @@ export default function Approve() {
     setNotice(null);
     const r = await callFunction<ScanResult>('inbox-scan');
     setScanning(false);
-    if (r.error && !r.aiRestingUntil) setNotice({ tone: 'warn', text: `Couldn't check your inbox: ${r.error}` });
+    if (r.data?.busy) setNotice({ tone: 'info', text: 'A check is already running. New drafts will show here in a minute.' });
+    else if (r.error && !r.aiRestingUntil) setNotice({ tone: 'warn', text: `Couldn't check your inbox: ${r.error}` });
     else if (r.aiRestingUntil || r.data?.ai_resting_until) setNotice({ tone: 'warn', text: restingMessage(r.aiRestingUntil ?? r.data!.ai_resting_until) });
     else if (r.data && r.data.drafted > 0) setNotice({ tone: 'ok', text: `Drafted ${r.data.drafted} new ${r.data.drafted === 1 ? 'reply' : 'replies'}.` });
+    else if (r.data) setNotice({ tone: 'ok', text: 'Inbox checked. Nothing new.' });
     await load();
   }, [load]);
 
+  // Opening the screen only reads what's ready (no AI). The inbox is checked every 30 minutes
+  // from 8 AM to 10:30 PM by the server, or right away with the Check inbox button.
   useEffect(() => {
-    load().then(scan);
-  }, [load, scan]);
+    load();
+  }, [load]);
 
   const decide = async (a: PendingAction, decision: 'approve' | 'skip') => {
     setBusy(a.id);
@@ -92,6 +99,9 @@ export default function Approve() {
         <RefreshCw size={15} aria-hidden className={scanning ? 'animate-spin' : ''} />
         <span>{scanning ? 'Checking inbox…' : 'Check inbox'}</span>
       </button>
+      {checkedAt && !scanning ? (
+        <p className="-mt-2 text-xs text-ink-soft">Last checked {emailTime(checkedAt)}. Checks every 30 min, 8 AM–10:30 PM.</p>
+      ) : null}
 
       {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
 

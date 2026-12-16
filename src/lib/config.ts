@@ -14,4 +14,4 @@ export function appUrl(path = '/'): string {
 }
 
 // Shown on the public privacy policy page. Change at handover to the boss's contact address.
-export const CONTACT_EMAIL = 'REPLACE_WITH_CONTACT_EMAIL';
+export const CONTACT_EMAIL = 'rumman.rk17@gmail.com';

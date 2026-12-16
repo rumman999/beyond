@@ -1,13 +1,14 @@
 // Finds emails that need a reply, lets the AI sort them, and auto-drafts the most important ones.
 // Free-tier friendly: rules filter first, the AI judges up to 20 threads in ONE call,
 // and at most AUTO_DRAFTS_PER_DAY drafts are made automatically (the rest on tap).
-import { admin, requireAllowedUser } from '../_shared/admin.ts';
+import { admin, allowedUser, isCronRequest, requireAllowedUser } from '../_shared/admin.ts';
 import { ai, AIRestingError } from '../_shared/ai/index.ts';
 import { nextMidnight } from '../_shared/ai/router.ts';
 import { draftReply } from '../_shared/drafts.ts';
 import { getAccessToken } from '../_shared/google/client.ts';
 import { listReplyCandidates } from '../_shared/google/gmail.ts';
 import { handle } from '../_shared/handler.ts';
+import type { User } from 'npm:@supabase/supabase-js@2';
 import { displayName } from '../_shared/user.ts';
 
 const AUTO_DRAFTS_PER_DAY = 10;
@@ -15,10 +16,32 @@ const DRAFTS_PER_RUN = 3; // keeps one run well inside the 150 s function limit
 
 type Verdict = { id: string; needs_reply: boolean; priority: 1 | 2 | 3; reason: string };
 
+const LOCK_MINUTES = 3; // a run takes well under the 150 s function limit
+
 Deno.serve(handle(async (req) => {
-  const user = await requireAllowedUser(req);
+  // Called by the app (user session) or by the pg_cron schedule (shared secret).
+  const fromCron = isCronRequest(req);
+  const user = fromCron ? await allowedUser() : await requireAllowedUser(req);
+  if (!user) return { skipped: 'no connected user' };
+
+  // One check at a time: a timed check and a tap at the same moment could draft the same email twice.
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  await admin.from('settings').upsert({ user_id: user.id }, { onConflict: 'user_id', ignoreDuplicates: true });
+  const lockCutoff = new Date(nowDate.getTime() - LOCK_MINUTES * 60_000).toISOString();
+  const { data: claimed } = await admin.from('settings').update({ scan_started_at: now })
+    .eq('user_id', user.id).or(`scan_started_at.is.null,scan_started_at.lt.${lockCutoff}`).select('user_id');
+  if (!claimed?.length) return { busy: true };
+
+  try {
+    return await scan(user, now);
+  } finally {
+    await admin.from('settings').update({ scan_started_at: null, inbox_checked_at: new Date().toISOString() }).eq('user_id', user.id);
+  }
+}));
+
+async function scan(user: User, now: string) {
   const token = await getAccessToken(user.id);
-  const now = new Date().toISOString();
 
   // 1. Candidates by rules (no AI).
   const candidates = await listReplyCandidates(token, user.email!);
@@ -112,4 +135,4 @@ Deno.serve(handle(async (req) => {
   const { count: waiting } = await admin.from('email_triage').select('thread_id', { count: 'exact', head: true })
     .eq('user_id', user.id).eq('status', 'open').eq('needs_reply', true);
   return { candidates: candidates.length, needs_reply_without_draft: waiting ?? 0, drafted, ai_resting_until: aiResting };
-}));
+}

@@ -31,7 +31,7 @@ echo "3/5 Setting the allowed email"
 npx supabase db query --remote --yes \
   "insert into public.app_config (allowed_email) values ('$ALLOWED') on conflict (id) do update set allowed_email = excluded.allowed_email" >/dev/null
 
-echo "4/5 Uploading Edge Function secrets"
+echo "4/5 Uploading Edge Function secrets and the scheduler secret"
 # Not named TMP: on Windows TMP is the system temp-folder variable every child program inherits.
 SECRETS_FILE=$(mktemp)
 trap 'rm -f "$SECRETS_FILE"' EXIT
@@ -39,7 +39,14 @@ for k in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GEMINI_API_KEY GROQ_API_KEY OPENR
   v=$(val "$k")
   [ -n "$v" ] && printf '%s=%s\n' "$k" "$v" >> "$SECRETS_FILE"
 done
+# A fresh random secret for the inbox timer (pg_cron -> inbox-scan), on every deploy.
+# It goes to the function secrets and to Vault; it is never printed or stored in the repo.
+CRON_SECRET=$(openssl rand -hex 32)
+printf 'CRON_SECRET=%s\n' "$CRON_SECRET" >> "$SECRETS_FILE"
 npx supabase secrets set --env-file "$SECRETS_FILE" --yes >/dev/null
+npx supabase db query --remote --yes \
+  "select public.svc_set_vault_secret('beyond_project_url', 'https://$PROJECT_REF.supabase.co'); select public.svc_set_vault_secret('beyond_cron_secret', '$CRON_SECRET');" >/dev/null
+unset CRON_SECRET
 
 echo "5/5 Deploying Edge Functions"
 npx supabase functions deploy --use-api --no-verify-jwt --yes >/dev/null
