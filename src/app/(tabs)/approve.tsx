@@ -1,7 +1,8 @@
-import { Link, router } from 'expo-router';
-import { History, Lock, Mail, RefreshCw } from 'lucide-react';
+import { router } from 'expo-router';
+import { History, Lock, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Banner } from '@/components/Banner';
+import { NavLink } from '@/components/NavLink';
 import { Screen } from '@/components/Screen';
 import { callFunction, emailTime, restingMessage, type PendingAction, type TriageRow } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
@@ -73,27 +74,30 @@ export default function Approve() {
   };
 
   return (
-    <Screen title="Approve" subtitle="Drafts wait here until you say yes.">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={scan}
-          disabled={scanning}
-          className="flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-medium text-ink disabled:opacity-60"
-        >
-          <RefreshCw size={16} aria-hidden className={scanning ? 'animate-spin' : ''} />
-          {scanning ? 'Checking inbox…' : 'Check inbox'}
-        </button>
-        <Link href="/history" className="ml-auto flex h-11 items-center gap-2 px-2 text-sm font-medium text-coral">
-          <History size={16} aria-hidden /> History
-        </Link>
-      </div>
+    <Screen
+      title="Approve"
+      action={
+        <NavLink href="/history" className="flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-coral">
+          <History size={16} aria-hidden />
+          <span>History</span>
+        </NavLink>
+      }
+    >
+      <button
+        type="button"
+        onClick={scan}
+        disabled={scanning}
+        className="flex h-10 w-fit items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-medium text-ink disabled:opacity-60"
+      >
+        <RefreshCw size={15} aria-hidden className={scanning ? 'animate-spin' : ''} />
+        <span>{scanning ? 'Checking inbox…' : 'Check inbox'}</span>
+      </button>
 
       {notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-          Ready for you {pending?.length ? `· ${pending.length}` : ''}
+          Ready for you{pending?.length ? ` · ${pending.length}` : ''}
         </h2>
         {pending === null ? (
           <p className="text-sm text-ink-soft">Loading…</p>
@@ -101,40 +105,40 @@ export default function Approve() {
           <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-ink-soft">No drafts waiting.</p>
         ) : (
           pending.map((a) => (
-            <article key={a.id} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
-              <div className="flex items-center justify-between text-xs text-ink-soft">
-                <span className="font-semibold uppercase tracking-wide text-sky-ink">
-                  Reply{a.email?.priority === 1 ? ' · Important' : ''}
-                </span>
-                {a.email ? <span>Received {emailTime(a.email.received_at)}</span> : null}
+            <article key={a.id} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+              <div className="flex min-w-0 flex-col gap-1">
+                <div className="flex items-center gap-2">
+                  <h3 className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{a.payload.toName}</h3>
+                  {a.email?.priority === 1 ? (
+                    <span className="shrink-0 rounded-full bg-rose px-2 py-0.5 text-[11px] font-semibold text-coral">Important</span>
+                  ) : null}
+                  {a.email ? <span className="shrink-0 text-xs text-ink-soft">{emailTime(a.email.received_at)}</span> : null}
+                </div>
+                <p className="truncate text-sm text-ink-soft">{a.payload.subject}</p>
               </div>
-              <h3 className="text-base font-semibold text-ink">{a.title}</h3>
-              <p className="text-sm text-ink-soft">{a.payload.subject}</p>
-              {a.email?.reason ? <p className="text-xs italic text-ink-soft">Why: {a.email.reason}</p> : null}
-              <p className="line-clamp-3 whitespace-pre-line text-sm text-ink">{a.payload.body}</p>
-              {a.model ? <p className="text-xs text-ink-soft">Drafted by {a.model}</p> : null}
-              <div className="mt-1 flex gap-2">
-                <button
-                  type="button"
-                  disabled={busy === a.id}
-                  onClick={() => decide(a, 'approve')}
-                  className="h-11 flex-1 rounded-xl bg-coral text-sm font-semibold text-white hover:bg-coral-press disabled:opacity-60"
-                >
-                  {busy === a.id ? 'Sending…' : 'Approve & send'}
-                </button>
-                <Link
-                  href={{ pathname: '/draft', params: { id: a.id } }}
-                  className="flex h-11 flex-1 items-center justify-center rounded-xl border border-line text-sm font-medium text-ink"
-                >
-                  Review
-                </Link>
+              <p className="line-clamp-2 text-sm leading-6 text-ink">{a.payload.body.replace(/\s+/g, ' ')}</p>
+              <div className="grid grid-cols-[auto_1fr_1.4fr] items-center gap-2">
                 <button
                   type="button"
                   disabled={busy === a.id}
                   onClick={() => decide(a, 'skip')}
-                  className="h-11 px-3 text-sm font-medium text-ink-soft"
+                  className="h-11 rounded-xl px-3 text-sm font-medium text-ink-soft disabled:opacity-60"
                 >
                   Skip
+                </button>
+                <NavLink
+                  href={`/draft?id=${a.id}`}
+                  className="flex h-11 items-center justify-center rounded-xl border border-line text-sm font-medium text-ink"
+                >
+                  Review
+                </NavLink>
+                <button
+                  type="button"
+                  disabled={busy === a.id}
+                  onClick={() => decide(a, 'approve')}
+                  className="h-11 rounded-xl bg-coral text-sm font-semibold text-white hover:bg-coral-press disabled:opacity-60"
+                >
+                  {busy === a.id ? 'Sending…' : 'Send'}
                 </button>
               </div>
             </article>
@@ -143,31 +147,29 @@ export default function Approve() {
       </section>
 
       {waiting.length > 0 ? (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Needs a reply · {waiting.length}</h2>
-          {waiting.map((t) => (
-            <article key={t.thread_id} className="flex items-start gap-3 rounded-2xl border border-line bg-surface p-4">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose text-coral">
-                <Mail size={18} aria-hidden />
-              </span>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p className="flex items-baseline justify-between gap-2 text-sm">
-                  <span className="truncate font-semibold text-ink">{t.from_name}</span>
-                  <span className="shrink-0 text-xs text-ink-soft">{emailTime(t.received_at)}</span>
-                </p>
-                <p className="truncate text-sm text-ink">{t.subject}</p>
-                {t.reason ? <p className="text-xs italic text-ink-soft">Why: {t.reason}</p> : null}
-              </div>
-              <button
-                type="button"
-                disabled={busy === t.thread_id}
-                onClick={() => draftNow(t)}
-                className="h-11 shrink-0 rounded-xl border border-line px-3 text-sm font-medium text-coral disabled:opacity-60"
-              >
-                {busy === t.thread_id ? 'Drafting…' : 'Draft reply'}
-              </button>
-            </article>
-          ))}
+          <ul className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-surface">
+            {waiting.map((t) => (
+              <li key={t.thread_id} className="flex items-center gap-3 px-4 py-3">
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <p className="flex items-baseline gap-2 text-sm">
+                    <span className="truncate font-semibold text-ink">{t.from_name}</span>
+                    <span className="shrink-0 text-xs text-ink-soft">{emailTime(t.received_at)}</span>
+                  </p>
+                  <p className="truncate text-sm text-ink-soft">{t.subject}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => draftNow(t)}
+                  className="h-10 shrink-0 rounded-xl border border-line px-3 text-sm font-medium text-coral disabled:opacity-60"
+                >
+                  {busy === t.thread_id ? 'Drafting…' : 'Draft'}
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 

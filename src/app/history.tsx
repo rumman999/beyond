@@ -1,5 +1,3 @@
-import { Link } from 'expo-router';
-import { ChevronLeft } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Screen } from '@/components/Screen';
 import { supabase } from '@/lib/supabase';
@@ -21,10 +19,7 @@ export default function HistoryScreen() {
   }, []);
 
   return (
-    <Screen title="History" subtitle="Everything you approved or skipped.">
-      <Link href="/approve" className="-mt-2 flex items-center gap-1 text-sm font-medium text-coral">
-        <ChevronLeft size={16} aria-hidden /> Approve
-      </Link>
+    <Screen title="History" subtitle="Everything you approved or skipped." back={{ href: '/approve', label: 'Approve' }}>
       {rows === null ? (
         <p className="text-sm text-ink-soft">Loading…</p>
       ) : rows.length === 0 ? (

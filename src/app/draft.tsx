@@ -1,9 +1,9 @@
-import { Link, router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, Sparkles } from 'lucide-react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Banner } from '@/components/Banner';
 import { Screen } from '@/components/Screen';
-import { callFunction, restingMessage, type PendingAction } from '@/lib/api';
+import { callFunction, emailTime, restingMessage, type PendingAction } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
 // Static export: the draft id comes in as ?id=… rather than a dynamic route segment.
@@ -16,6 +16,7 @@ export default function Draft() {
   const [change, setChange] = useState('');
   const [busy, setBusy] = useState<'send' | 'skip' | 'redraft' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [why, setWhy] = useState<{ reason: string | null; received_at: string } | null>(null);
 
   const load = async () => {
     const { data } = await supabase.from('actions').select('id, type, title, payload, model, origin, created_at, status')
@@ -25,6 +26,8 @@ export default function Draft() {
     setAction(a);
     setSubject(a.payload.subject);
     setBody(a.payload.body);
+    const { data: t } = await supabase.from('email_triage').select('reason, received_at').eq('action_id', a.id).maybeSingle();
+    setWhy(t);
   };
 
   useEffect(() => {
@@ -55,10 +58,7 @@ export default function Draft() {
   const edited = action ? subject !== action.payload.subject || body !== action.payload.body : false;
 
   return (
-    <Screen title={action?.title ?? 'Draft'}>
-      <Link href="/approve" className="-mt-2 flex items-center gap-1 text-sm font-medium text-coral">
-        <ChevronLeft size={16} aria-hidden /> Approve
-      </Link>
+    <Screen title={action?.title ?? 'Draft'} back={{ href: '/approve', label: 'Approve' }}>
 
       {missing ? (
         <Banner>This draft was already sent, skipped or replaced.</Banner>
@@ -73,6 +73,12 @@ export default function Draft() {
               <span className="inline-block w-16 text-ink-soft">To</span>
               <span className="text-ink">{action.payload.toName}</span>
             </p>
+            {why ? (
+              <p className="text-sm">
+                <span className="inline-block w-16 text-ink-soft">Got</span>
+                <span className="text-ink">{emailTime(why.received_at)}</span>
+              </p>
+            ) : null}
             <label className="flex items-center text-sm">
               <span className="w-16 shrink-0 text-ink-soft">Subject</span>
               <input
@@ -98,6 +104,8 @@ export default function Draft() {
               {edited ? ' · edited by you' : ''}
             </p>
           ) : null}
+
+          {why?.reason ? <p className="text-sm text-ink-soft">Why it needs a reply: {why.reason}</p> : null}
 
           <div className="flex flex-col gap-2">
             <label htmlFor="change" className="text-sm text-ink-soft">

@@ -1,5 +1,4 @@
-import { Link } from 'expo-router';
-import { ChevronLeft, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Card, Screen } from '@/components/Screen';
 import { readFunctionError, useAuth } from '@/lib/auth';
@@ -47,10 +46,7 @@ export default function Settings() {
     checkError?.includes('reconnect') || checkError?.includes('not_connected') || check?.connected === false;
 
   return (
-    <Screen title="Settings">
-      <Link href="/more" className="-mt-2 flex items-center gap-1 text-sm font-medium text-coral">
-        <ChevronLeft size={16} aria-hidden /> More
-      </Link>
+    <Screen title="Settings" back={{ href: '/more', label: 'More' }}>
 
       {connectError ? (
         <Card tone="rose">
