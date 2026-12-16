@@ -39,3 +39,13 @@ export function addDays(date: string, days: number): string {
 export function minutesBetween(a: string, b: string): number {
   return Math.round((Date.parse(`${b}:00Z`) - Date.parse(`${a}:00Z`)) / 60_000);
 }
+
+/** Local date "YYYY-MM-DD" in the user's timezone. */
+export const localDate = (tz: string, now = new Date()) => toLocal({ dateTime: now.toISOString() }, tz).slice(0, 10);
+
+/** The instant when the user's local day containing `now` began (for "today" in their timezone). */
+export function localDayStart(tz: string, now = new Date()): Date {
+  const wall = Date.parse(`${toLocal({ dateTime: now.toISOString() }, tz)}:00Z`);
+  const offset = wall - Math.floor(now.getTime() / 60_000) * 60_000; // tz offset in ms
+  return new Date(Date.parse(`${localDate(tz, now)}T00:00:00Z`) - offset);
+}

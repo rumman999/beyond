@@ -1,6 +1,8 @@
 import { Lock } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AiBudgetCard } from '@/components/AiBudgetCard';
+import { NotificationsCard } from '@/components/NotificationsCard';
+import { TopicsCard } from '@/components/TopicsCard';
 import { Card, Screen } from '@/components/Screen';
 import { readFunctionError, useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
@@ -90,6 +92,10 @@ export default function Settings() {
           </button>
         )}
       </Card>
+
+      <NotificationsCard />
+
+      <TopicsCard />
 
       <AiBudgetCard />
 

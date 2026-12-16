@@ -7,6 +7,8 @@ module.exports = {
   skipWaiting: true,
   clientsClaim: true,
   cleanupOutdatedCaches: true,
+  // Push notifications (public/push-sw.js).
+  importScripts: ['push-sw.js'],
   maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
   runtimeCaching: [
     {

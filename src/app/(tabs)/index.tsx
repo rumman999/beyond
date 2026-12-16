@@ -2,8 +2,8 @@ import { ChevronRight, Inbox, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { CommandBar } from '@/components/CommandBar';
 import { NavLink } from '@/components/NavLink';
-import { Card, Screen } from '@/components/Screen';
-import { meetingTime, type MeetingPrep } from '@/lib/api';
+import { Screen } from '@/components/Screen';
+import { meetingTime, todayLocal, type DailyBrief, type MeetingPrep } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
 function greeting(): string {
@@ -17,6 +17,7 @@ function greeting(): string {
 export default function Home() {
   const [waiting, setWaiting] = useState<number | null>(null);
   const [meetings, setMeetings] = useState<MeetingPrep[]>([]);
+  const [brief, setBrief] = useState<DailyBrief | null>(null);
 
   const loadCount = useCallback(async () => {
     const { count } = await supabase.from('actions').select('id', { count: 'exact', head: true }).eq('status', 'pending');
@@ -31,6 +32,8 @@ export default function Home() {
       .gte('end_at', new Date(now).toISOString()).lte('start_at', new Date(now + 86_400_000).toISOString())
       .order('start_at').limit(4)
       .then(({ data }) => setMeetings((data ?? []) as MeetingPrep[]));
+    supabase.from('briefs').select('content').eq('day', todayLocal()).maybeSingle()
+      .then(({ data }) => setBrief((data?.content as DailyBrief) ?? null));
   }, [loadCount]);
 
   return (
@@ -74,10 +77,15 @@ export default function Home() {
         </section>
       ) : null}
 
-      <Card>
-        <p className="text-xs font-semibold uppercase tracking-wide text-coral">Morning brief · 07:00</p>
-        <p className="mt-2 text-sm text-ink-soft">Coming soon: today's meetings, emails to answer and news in your field.</p>
-      </Card>
+      <NavLink href="/brief" className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+        <span className="flex items-center text-xs font-semibold uppercase tracking-wide text-coral">
+          <span className="flex-1">Morning brief</span>
+          <ChevronRight size={16} aria-hidden className="text-ink-soft" />
+        </span>
+        <span className="line-clamp-3 text-sm leading-6 text-ink">
+          {brief?.summary ?? (brief ? 'Today\'s meetings, emails and news are ready.' : 'Arrives every morning at 7:00 AM: meetings, emails to answer and news in your field.')}
+        </span>
+      </NavLink>
     </Screen>
   );
 }

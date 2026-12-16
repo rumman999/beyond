@@ -8,7 +8,7 @@ import { admin, allowedUser, isCronRequest, requireAllowedUser } from '../_share
 import { ai, AIRestingError } from '../_shared/ai/index.ts';
 import { draftReply } from '../_shared/drafts.ts';
 import { draftNudge, scanFollowups } from '../_shared/followups.ts';
-import { prepMeetings } from '../_shared/prep.ts';
+import { notifySoon, prepMeetings } from '../_shared/prep.ts';
 import { getAccessToken } from '../_shared/google/client.ts';
 import { listReplyCandidates } from '../_shared/google/gmail.ts';
 import { handle } from '../_shared/handler.ts';
@@ -56,6 +56,7 @@ async function scan(user: User, now: string) {
     const r = await prepMeetings({ userId: user.id, myEmail: user.email!, token, now: new Date(now), maxAI: PREP_AI_PER_RUN, deadline });
     prepared = r.prepared;
     prepResting = r.aiRestingUntil;
+    await notifySoon(user.id, new Date());
   } catch (e) {
     console.error('meeting prep failed', (e as Error).message); // never blocks the inbox check
   }

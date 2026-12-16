@@ -9,6 +9,7 @@ import { getLanguage } from './drafts.ts';
 import { listWindow, type GEvent } from './google/calendar.ts';
 import { lastContact, type LastContact } from './google/gmail.ts';
 import { needsPrep, outsidePeople } from './meetings.ts';
+import { sendPush } from './push.ts';
 
 export const PREP_HOURS_AHEAD = 12;
 export const PREPS_PER_DAY = 8;
@@ -121,4 +122,32 @@ async function writeNote(userId: string, e: GEvent, people: (Person & { snippets
     },
   });
   return { ...data, model: modelId };
+}
+
+/**
+ * "Meeting soon" notification, once per meeting, for meetings starting in the next 75 minutes
+ * (the check runs every 30 minutes, so it arrives 30-75 minutes before).
+ */
+export async function notifySoon(userId: string, now: Date): Promise<number> {
+  const { data: soon } = await admin.from('meeting_preps').select('event_id, summary, start_at, people, about')
+    .eq('user_id', userId).is('notified_at', null)
+    .gt('start_at', now.toISOString()).lte('start_at', new Date(now.getTime() + 75 * 60_000).toISOString());
+  if (!soon?.length) return 0;
+  const { data: st } = await admin.from('settings').select('timezone').eq('user_id', userId).maybeSingle();
+  const tz = (st?.timezone as string) ?? 'Asia/Dhaka';
+  let sent = 0;
+  for (const m of soon) {
+    const at = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(m.start_at));
+    const names = ((m.people as { name: string }[]) ?? []).map((p) => p.name.split(' ')[0]).slice(0, 3).join(', ');
+    // Mark first so a slow push never repeats on the next run.
+    await admin.from('meeting_preps').update({ notified_at: now.toISOString() }).eq('user_id', userId).eq('event_id', m.event_id);
+    const r = await sendPush(userId, {
+      title: `${at} · ${m.summary}`.slice(0, 80),
+      body: `${names ? `With ${names}. ` : ''}${m.about ? 'Your prep note is ready.' : 'Tap to see who is coming.'}`,
+      url: `/meeting?id=${encodeURIComponent(m.event_id)}`,
+      tag: `meeting-${m.event_id}`,
+    }, true);
+    sent += r.sent;
+  }
+  return sent;
 }

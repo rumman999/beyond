@@ -58,3 +58,10 @@ Google connections, drafts and logs from development are **not** carried over.
   - **Follow-ups:** sent emails from the last 15 days with no answer after 4 days. One cheap AI call skips mails that never needed an answer (thank-yous, FYIs). Nudges share the reply budget and the reserve, and each thread gets one nudge at most. Skipped nudges are not offered again.
   - **Meeting prep:** timed meetings in the next 12 hours with someone from outside his email domain. With a personal address (gmail.com etc.), every other guest counts. At most 8 notes a day. "Who" and "last contact" come from Calendar and Gmail without AI.
   - Settings for both are at the top of `supabase/functions/_shared/followups.ts` and `supabase/functions/_shared/prep.ts`.
+
+## Notifications and briefings
+- **Push keys:** `VAPID_KEYS_B64` in `.env.backend` (the command to make one is in `.env.backend.example`). Use the same key at handover if you can: a new key means he has to turn notifications on again in Settings.
+- **iPhone:** notifications only work after Beyond is added to the Home Screen from Safari (iOS 16.4+) and turned on in Settings inside that installed app.
+- **Hourly timer `beyond-hourly`:** sends the 7:00 AM brief and the Sunday 7:00 PM weekly report in the `settings` timezone. See `svc_cron_hourly()` in `supabase/migrations/20261219000011_briefings_push.sql`.
+- **"Meeting soon" notification:** the 30-minute check sends it 30–75 minutes before meetings that have a prep note.
+- **News:** Google News RSS (free, no key) for up to 3 topics from Settings, 4 headlines each. Beyond shows headlines only; it doesn't read the articles.

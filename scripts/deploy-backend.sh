@@ -35,7 +35,7 @@ echo "4/5 Uploading Edge Function secrets and the scheduler secret"
 # Not named TMP: on Windows TMP is the system temp-folder variable every child program inherits.
 SECRETS_FILE=$(mktemp)
 trap 'rm -f "$SECRETS_FILE"' EXIT
-for k in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GEMINI_API_KEY GROQ_API_KEY OPENROUTER_API_KEY; do
+for k in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GEMINI_API_KEY GROQ_API_KEY OPENROUTER_API_KEY VAPID_KEYS_B64; do
   v=$(val "$k")
   [ -n "$v" ] && printf '%s=%s\n' "$k" "$v" >> "$SECRETS_FILE"
 done

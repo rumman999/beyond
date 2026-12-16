@@ -149,3 +149,35 @@ export function warmFunctions(...names: string[]) {
   if (!base) return;
   for (const n of names) fetch(`${base}/functions/v1/${n}?warm=1`, { method: 'POST' }).catch(() => {});
 }
+
+// ---- briefings (shapes match supabase/functions/_shared/brief.ts) ----
+
+export type BriefMeeting = { event_id: string; title: string; start: string; end: string; all_day: boolean; with: string[]; outside: boolean };
+export type DailyBrief = {
+  summary: string | null;
+  meetings: BriefMeeting[];
+  emails: { drafts_ready: number; nudges_ready: number; needs_reply: number; top: { from: string; subject: string }[] };
+  news: { topic: string; items: { title: string; source: string; link: string; takeaway: string | null }[] }[];
+  topics_missing: boolean;
+};
+export type WeeklyReport = {
+  summary: string | null;
+  numbers: {
+    replies_sent: number; nudges_sent: number; calendar_changes: number;
+    meetings: number; outside_meetings: number; followups_answered: number; waiting_now: number;
+  };
+  wins: string[];
+  next: string[];
+  upcoming: { title: string; start: string; outside: boolean }[];
+};
+
+/** The phone's local date as "YYYY-MM-DD" (the brief is stored per local day). */
+export function todayLocal(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** "9:30 AM" for timed events, "All day" otherwise. */
+export function clockTime(iso: string, allDay = false): string {
+  return allDay ? 'All day' : new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
