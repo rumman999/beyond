@@ -12,10 +12,24 @@ module.exports = {
     {
       // Pages: always try the network first so updates show up; fall back to cache offline.
       urlPattern: ({ request }) => request.mode === 'navigate',
-      handler: 'NetworkFirst',
-      // GitHub Pages sends max-age=600; 'no-cache' makes the browser re-check with the server
-      // (cheap 304 via ETag) so a new release shows on the next open, not 10 minutes later.
-      options: { cacheName: 'pages', networkTimeoutSeconds: 3, fetchOptions: { cache: 'no-cache' } },
+      // GitHub Pages sends max-age=600, and Workbox ignores fetchOptions for navigations, so a
+      // stale page (pointing at deleted script files = blank screen) could load for 10 minutes
+      // after a release. This handler always re-checks with the server (cheap 304 via ETag)
+      // and only uses the saved copy when offline.
+      handler: async ({ request }) => {
+        try {
+          const res = await fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' });
+          if (res.redirected) return Response.redirect(res.url, 302);
+          if (res.ok) {
+            const cache = await caches.open('pages');
+            await cache.put(request.url, res.clone());
+          }
+          return res;
+        } catch {
+          const saved = await caches.match(request.url, { cacheName: 'pages' });
+          return saved || Response.error();
+        }
+      },
     },
     {
       urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',
