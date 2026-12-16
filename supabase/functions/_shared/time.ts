@@ -49,3 +49,9 @@ export function localDayStart(tz: string, now = new Date()): Date {
   const offset = wall - Math.floor(now.getTime() / 60_000) * 60_000; // tz offset in ms
   return new Date(Date.parse(`${localDate(tz, now)}T00:00:00Z`) - offset);
 }
+
+/** Monday of the week containing a local date "YYYY-MM-DD". */
+export function mondayOf(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  return addDays(date, -((d.getUTCDay() + 6) % 7));
+}

@@ -4,7 +4,7 @@
 import type { User } from 'npm:@supabase/supabase-js@2';
 import { admin } from './admin.ts';
 import { ai, AIRestingError } from './ai/index.ts';
-import { deleteFile, ensureFolder, exportPdf, saveHtmlAsPdf, uploadFile } from './google/drive.ts';
+import { deleteFile, ensureFolder, GOOGLE_DOC, uploadFile } from './google/drive.ts';
 import { getAttachment, getMessage, listReceiptIds } from './google/gmail.ts';
 import { header, htmlPartText, messageHtml, messageText, pdfAttachments, type GmailMessage } from './google/mail-utils.ts';
 import { amountsIn, detectSubscriptions, FAILED, findTotal, looksLikeReceipt, moneyLines, receiptName, renewalDate, SYMBOL, vendorOf, type Money } from './money.ts';
@@ -141,7 +141,7 @@ export async function runMoney(user: User, token: string) {
       const pdf = pdfAttachments(d.msg)[0];
       const file = pdf && pdf.size <= MAX_UPLOAD
         ? await uploadFile(token, { name: `${name}.pdf`, folderId: folder, mime: 'application/pdf', bytes: await getAttachment(token, d.id, pdf.attachmentId) })
-        : await saveHtmlAsPdf(token, { name, folderId: folder, html: messageHtml(d.msg) });
+        : await uploadFile(token, { name, folderId: folder, mime: 'text/html', bytes: new TextEncoder().encode(messageHtml(d.msg)), convertTo: GOOGLE_DOC });
       await admin.from('receipts').update({ ...row, status: 'filed', drive_file_id: file.id, drive_link: file.webViewLink ?? null, error: null }).eq('message_id', d.id);
       filed++;
     } catch (e) {
@@ -155,7 +155,6 @@ export async function runMoney(user: User, token: string) {
     ...(finished && !st?.receipts_backfill_done ? { receipts_backfill_done: true } : {}),
   }).eq('user_id', user.id);
 
-  if (Date.now() - started < RUN_BUDGET_MS) await convertOldDocs(user.id, token);
   const subs = await updateSubscriptions(user.id, today);
   const alerts = await renewalAlerts(user.id, today);
   return { looked_at: drafts.length, filed, more_waiting: !finished, subscriptions: subs, alerts };
@@ -192,20 +191,27 @@ async function renewalAlerts(userId: string, today: string): Promise<number> {
   return sent;
 }
 
-/** Receipts saved as Google Docs before PDFs were used: export each as a PDF and remove the Doc (a few per run). */
-async function convertOldDocs(userId: string, token: string) {
-  const { data: docs } = await admin.from('receipts').select('message_id, drive_file_id, vendor, amount, currency, paid_on')
-    .eq('user_id', userId).eq('status', 'filed').like('drive_link', '%docs.google.com/document%').limit(10);
-  for (const r of docs ?? []) {
+/**
+ * One-time repair (op "refile_docs"): receipts without a PDF attachment that were saved as exported PDFs
+ * are saved again as Google Docs and the exported PDFs are deleted. Real PDF attachments are kept.
+ */
+export async function refileAsDocs(userId: string, token: string) {
+  const { data: rows } = await admin.from('receipts').select('message_id, drive_file_id, vendor, amount, currency, paid_on')
+    .eq('user_id', userId).eq('status', 'filed').not('drive_link', 'like', '%docs.google.com/document%');
+  let fixed = 0;
+  for (const r of rows ?? []) {
     try {
+      const msg = await getMessage(token, r.message_id as string);
+      if (pdfAttachments(msg).length) continue; // a real PDF from the sender: keep it
       const folder = await ensureFolder(token, userId, `Beyond/Receipts/${String(r.paid_on).slice(0, 7)}`);
-      const pdf = await exportPdf(token, r.drive_file_id as string);
       const name = receiptName(r.paid_on as string, r.vendor as string, r.amount === null ? null : { amount: Number(r.amount), currency: r.currency as string });
-      const saved = await uploadFile(token, { name: `${name}.pdf`, folderId: folder, mime: 'application/pdf', bytes: pdf });
-      await admin.from('receipts').update({ drive_file_id: saved.id, drive_link: saved.webViewLink ?? null }).eq('message_id', r.message_id);
-      await deleteFile(token, r.drive_file_id as string).catch(() => {});
+      const doc = await uploadFile(token, { name, folderId: folder, mime: 'text/html', bytes: new TextEncoder().encode(messageHtml(msg)), convertTo: GOOGLE_DOC });
+      await admin.from('receipts').update({ drive_file_id: doc.id, drive_link: doc.webViewLink ?? null }).eq('message_id', r.message_id);
+      if (r.drive_file_id) await deleteFile(token, r.drive_file_id as string).catch(() => {});
+      fixed++;
     } catch (e) {
-      console.error('doc to pdf failed', r.message_id, (e as Error).message);
+      console.error('refile failed', r.message_id, (e as Error).message);
     }
   }
+  return { refiled: fixed };
 }

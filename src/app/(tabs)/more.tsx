@@ -1,10 +1,21 @@
 import { NavLink } from '@/components/NavLink';
-import { ChevronRight, Settings as SettingsIcon } from 'lucide-react';
+import { ChevronRight, Megaphone, Settings as SettingsIcon } from 'lucide-react';
 import { Screen } from '@/components/Screen';
 
 export default function More() {
   return (
     <Screen title="More" subtitle="Socials and settings.">
+      <NavLink
+        href="/socials"
+        className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 text-ink"
+      >
+        <Megaphone size={20} aria-hidden />
+        <span className="flex flex-1 flex-col">
+          <span className="text-base font-medium">Socials</span>
+          <span className="text-sm text-ink-soft">Post ideas and comment replies</span>
+        </span>
+        <ChevronRight size={18} aria-hidden />
+      </NavLink>
       <NavLink
         href="/settings"
         className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 text-ink"

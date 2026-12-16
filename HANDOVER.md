@@ -76,7 +76,7 @@ Google connections, drafts and logs from development are **not** carried over.
 
 ## Money
 - **The `money` function** runs at 9:00 AM from the hourly timer. On the first run it looks back 90 days, and it runs every hour until that look-back is done.
-- **What it does:** files receipts to Drive under `Beyond/Receipts/YYYY-MM`. A PDF attachment is uploaded as is; otherwise the email is saved as a PDF (Drive converts it to a Doc, exports a PDF, and the Doc is deleted).
+- **What it does:** files receipts to Drive under `Beyond/Receipts/YYYY-MM`. A PDF attachment is uploaded as is; otherwise the email is saved as a Google Doc (exporting it to PDF broke the layout, so Docs it is).
 - **How it reads them:**
   - Amounts and currencies are read by rules (`_shared/money.ts`).
   - Unclear emails go to one light AI call per batch.
@@ -84,3 +84,9 @@ Google connections, drafts and logs from development are **not** carried over.
 - **Renewals:** found by rules (two similar payments about a month or a year apart, or "renews on…" in the email). The alert goes out 3 days before. He can dismiss a renewal or add one by hand on the Money screen.
 - **Drive permission:** `drive.file` only, so Beyond sees just the folders and files it created.
 - **To read everything again:** set `settings.receipts_backfill_done = false`. Already-filed emails are skipped by `receipts.message_id`.
+
+## Socials
+- **`socials` function:** Monday 8:00 AM gives 3 post ideas from his week. A "New ideas" button is allowed 3 rounds a day. Comment replies come as 3 drafts to copy.
+- **Never posts:** Beyond has no access to any social account. He copies the text and posts it himself.
+- **Privacy:** the prompts forbid naming people, companies, deals or amounts from private meetings and emails.
+- **His voice and platforms:** set on the Socials screen and stored in `settings.social_voice` and `settings.social_platforms`.
