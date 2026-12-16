@@ -70,17 +70,17 @@ export default function Draft() {
 
           <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
             <p className="text-sm">
-              <span className="inline-block w-16 text-ink-soft">To</span>
+              <span className="inline-block w-20 text-ink-soft">To</span>
               <span className="text-ink">{action.payload.toName}</span>
             </p>
             {why ? (
               <p className="text-sm">
-                <span className="inline-block w-16 text-ink-soft">Got</span>
+                <span className="inline-block w-20 text-ink-soft">Received</span>
                 <span className="text-ink">{emailTime(why.received_at)}</span>
               </p>
             ) : null}
             <label className="flex items-center text-sm">
-              <span className="w-16 shrink-0 text-ink-soft">Subject</span>
+              <span className="w-20 shrink-0 text-ink-soft">Subject</span>
               <input
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
