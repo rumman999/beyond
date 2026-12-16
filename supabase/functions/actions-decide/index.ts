@@ -7,7 +7,7 @@ import type { CreatePayload, MovePayload } from '../_shared/command.ts';
 import { handle } from '../_shared/handler.ts';
 
 type EmailPayload = {
-  threadId: string; to: string; subject: string; body: string; inReplyTo?: string; references?: string;
+  threadId: string; to: string; cc?: string; subject: string; body: string; inReplyTo?: string; references?: string;
 };
 
 Deno.serve(handle(async (req) => {
@@ -22,7 +22,11 @@ Deno.serve(handle(async (req) => {
 
   if (decision === 'skip') {
     await admin.from('actions').update({ status: 'skipped', decided_at: now }).eq('id', action.id);
-    if (action.thread_id) await admin.from('email_triage').update({ status: 'dismissed', updated_at: now }).eq('thread_id', action.thread_id);
+    if (action.thread_id) {
+      // A skipped nudge is not offered again for that message; a skipped reply drops off "Needs a reply".
+      const table = action.type === 'email_nudge' ? 'followups' : 'email_triage';
+      await admin.from(table).update({ status: 'dismissed', updated_at: now }).eq('thread_id', action.thread_id);
+    }
     return { status: 'skipped' };
   }
 
@@ -50,7 +54,12 @@ Deno.serve(handle(async (req) => {
   try {
     const token = await getAccessToken(user.id);
     const sent = await sendReply(token, { from: user.email!, ...payload });
-    if (action.thread_id) await admin.from('email_triage').update({ status: 'done', updated_at: now }).eq('thread_id', action.thread_id);
+    if (action.thread_id && action.type === 'email_nudge') {
+      // The nudge is now the latest message: remembering its id means the thread is nudged only once.
+      await admin.from('followups').update({ status: 'nudged', last_message_id: sent.id, updated_at: now }).eq('thread_id', action.thread_id);
+    } else if (action.thread_id) {
+      await admin.from('email_triage').update({ status: 'done', updated_at: now }).eq('thread_id', action.thread_id);
+    }
     return { status: 'sent', message_id: sent.id };
   } catch (e) {
     await admin.from('actions').update({ status: 'failed', error: (e as Error).message.slice(0, 500) }).eq('id', action.id);

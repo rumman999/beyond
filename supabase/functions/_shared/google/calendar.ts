@@ -14,7 +14,8 @@ export type GEvent = {
   location?: string;
   start: { dateTime?: string; date?: string; timeZone?: string };
   end: { dateTime?: string; date?: string; timeZone?: string };
-  attendees?: { email: string; self?: boolean; organizer?: boolean }[];
+  description?: string;
+  attendees?: { email: string; displayName?: string; self?: boolean; organizer?: boolean; resource?: boolean; responseStatus?: string }[];
   organizer?: { email?: string; self?: boolean };
   htmlLink?: string;
 };
@@ -29,6 +30,21 @@ export async function listUpcoming(token: string, days = 21): Promise<GEvent[]> 
     orderBy: 'startTime',
     maxResults: '60',
     fields: 'items(id,summary,status,location,start,end,attendees(email,self,organizer),organizer(email,self),htmlLink)',
+  });
+  const r = await gfetch<{ items?: GEvent[] }>(token, `${BASE}?${q}`);
+  return (r.items ?? []).filter((e) => e.status !== 'cancelled');
+}
+
+/** Timed and all-day events between two instants, with guests and description (for meeting prep). */
+export async function listWindow(token: string, from: Date, to: Date): Promise<GEvent[]> {
+  const q = new URLSearchParams({
+    timeMin: from.toISOString(),
+    timeMax: to.toISOString(),
+    singleEvents: 'true',
+    orderBy: 'startTime',
+    maxResults: '30',
+    fields: 'items(id,summary,description,status,location,start,end,'
+      + 'attendees(email,displayName,self,organizer,resource,responseStatus),organizer(email,self),htmlLink)',
   });
   const r = await gfetch<{ items?: GEvent[] }>(token, `${BASE}?${q}`);
   return (r.items ?? []).filter((e) => e.status !== 'cancelled');

@@ -183,3 +183,75 @@ export function buildReplyRaw(r: ReplyInput): string {
   ];
   return base64UrlEncode(lines.join('\r\n'));
 }
+
+// ---- follow-ups: my sent emails still waiting for an answer ----
+
+/** "A <a@x.com>, \"B, Jr\" <b@y.com>, c@z.com" → three addresses (commas inside quotes are kept). */
+export function parseAddressList(raw: string): { name: string; email: string }[] {
+  const parts: string[] = [];
+  let cur = '';
+  let quoted = false;
+  let angle = false;
+  for (const ch of raw) {
+    if (ch === '"') quoted = !quoted;
+    if (ch === '<') angle = true;
+    if (ch === '>') angle = false;
+    if (ch === ',' && !quoted && !angle) {
+      parts.push(cur);
+      cur = '';
+    } else cur += ch;
+  }
+  parts.push(cur);
+  return parts.map((p) => p.trim()).filter((p) => p.includes('@')).map(parseAddress);
+}
+
+// Calendar replies, out-of-office answers and similar mails I "sent" without writing them.
+const NOT_A_REAL_SEND = /^(accepted|declined|tentative|tentatively accepted|updated invitation|invitation|automatic reply|out of office|auto[- ]?reply)\b/i;
+
+export type FollowupCandidate = {
+  threadId: string;
+  lastMessageId: string;
+  toName: string;
+  toEmail: string;
+  subject: string;
+  snippet: string;
+  sentAt: string;
+};
+
+/**
+ * A thread needs a follow-up when my message is the latest one, it went to a real person
+ * (not me, not a no-reply address), it is not an automatic mail, and it is at least `days` old.
+ */
+export function followupCandidate(
+  threadId: string, messages: GmailMessage[], myEmail: string, now: number, days = 4,
+): FollowupCandidate | null {
+  const last = messages[messages.length - 1];
+  if (!last) return null;
+  const me = myEmail.toLowerCase();
+  const from = parseAddress(header(last, 'From')).email;
+  if (from !== me && !(last.labelIds ?? []).includes('SENT')) return null; // they wrote last
+  if ((last.labelIds ?? []).includes('DRAFT')) return null;
+  const sentAt = Number(last.internalDate ?? 0);
+  if (!sentAt || now - sentAt < days * 86_400_000) return null;
+  const subject = header(last, 'Subject') || header(messages[0], 'Subject') || '(no subject)';
+  if (NOT_A_REAL_SEND.test(subject.trim())) return null;
+  const to = parseAddressList(header(last, 'To'))
+    .filter((a) => a.email !== me && !NO_REPLY.test(a.email.split('@')[0]));
+  if (!to.length) return null;
+  return {
+    threadId,
+    lastMessageId: last.id,
+    toName: to[0].name,
+    toEmail: to[0].email,
+    subject,
+    snippet: (last.snippet ?? '').slice(0, 300),
+    sentAt: new Date(sentAt).toISOString(),
+  };
+}
+
+/** True when someone else wrote the latest message (the follow-up got its answer). */
+export function theyReplied(messages: GmailMessage[], myEmail: string): boolean {
+  const last = messages[messages.length - 1];
+  if (!last) return false;
+  return parseAddress(header(last, 'From')).email !== myEmail.toLowerCase() && !(last.labelIds ?? []).includes('SENT');
+}

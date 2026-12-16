@@ -1,8 +1,9 @@
-import { ChevronRight, Inbox } from 'lucide-react';
+import { ChevronRight, Inbox, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { CommandBar } from '@/components/CommandBar';
 import { NavLink } from '@/components/NavLink';
 import { Card, Screen } from '@/components/Screen';
+import { meetingTime, type MeetingPrep } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
 function greeting(): string {
@@ -15,6 +16,7 @@ function greeting(): string {
 
 export default function Home() {
   const [waiting, setWaiting] = useState<number | null>(null);
+  const [meetings, setMeetings] = useState<MeetingPrep[]>([]);
 
   const loadCount = useCallback(async () => {
     const { count } = await supabase.from('actions').select('id', { count: 'exact', head: true }).eq('status', 'pending');
@@ -23,6 +25,12 @@ export default function Home() {
 
   useEffect(() => {
     loadCount();
+    // Meetings with outside people from now to this time tomorrow (prepared by the 30-minute check).
+    const now = Date.now();
+    supabase.from('meeting_preps').select('event_id, summary, start_at, end_at, people, about')
+      .gte('end_at', new Date(now).toISOString()).lte('start_at', new Date(now + 86_400_000).toISOString())
+      .order('start_at').limit(4)
+      .then(({ data }) => setMeetings((data ?? []) as MeetingPrep[]));
   }, [loadCount]);
 
   return (
@@ -40,6 +48,30 @@ export default function Home() {
           </span>
           <ChevronRight size={18} aria-hidden />
         </NavLink>
+      ) : null}
+
+      {meetings.length ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Up next · meeting prep</h2>
+          <ul className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-surface">
+            {meetings.map((m) => (
+              <li key={m.event_id}>
+                <NavLink href={`/meeting?id=${encodeURIComponent(m.event_id)}`} className="flex items-center gap-3 px-4 py-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky text-sky-ink">
+                    <Users size={17} aria-hidden />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-sm font-semibold text-ink">{m.summary}</span>
+                    <span className="truncate text-xs text-ink-soft">
+                      {meetingTime(m.start_at, m.end_at)} · {m.people.map((p) => p.name.split(' ')[0]).join(', ')}
+                    </span>
+                  </span>
+                  <ChevronRight size={18} aria-hidden className="shrink-0 text-ink-soft" />
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <Card>

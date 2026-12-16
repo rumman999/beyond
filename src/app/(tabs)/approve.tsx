@@ -5,45 +5,66 @@ import { Banner } from '@/components/Banner';
 import { NavLink } from '@/components/NavLink';
 import { Screen } from '@/components/Screen';
 import { EventCard } from '@/components/EventCard';
-import { callFunction, emailTime, isEventAction, restingMessage, warmFunctions, type PendingAction, type TriageRow } from '@/lib/api';
+import {
+  callFunction, daysSince, emailTime, isEventAction, restingMessage, warmFunctions,
+  type FollowupRow, type PendingAction, type TriageRow,
+} from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
-type ScanResult = { candidates: number; needs_reply_without_draft: number; drafted: number; ai_resting_until: string | null; busy?: boolean };
+type ScanResult = {
+  candidates: number; needs_reply_without_draft: number; drafted: number; nudged?: number; prepared?: number;
+  ai_resting_until: string | null; busy?: boolean;
+};
+
+// Calendar cards first (you asked for them), then replies, then follow-up nudges.
+const ORDER: Record<string, number> = { event_create: 0, event_move: 0, email_reply: 1, email_nudge: 2 };
 
 export default function Approve() {
   const [pending, setPending] = useState<PendingAction[] | null>(null);
   const [waiting, setWaiting] = useState<TriageRow[]>([]);
+  const [unanswered, setUnanswered] = useState<FollowupRow[]>([]);
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState<string | null>(null); // id of the row being worked on
   const [notice, setNotice] = useState<{ tone: 'info' | 'warn' | 'ok'; text: string } | null>(null);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [{ data: acts, error: e1 }, { data: tri, error: e2 }, { data: st }] = await Promise.all([
+    const [{ data: acts, error: e1 }, { data: tri, error: e2 }, { data: st }, { data: fol }] = await Promise.all([
       supabase.from('actions').select('id, type, title, payload, model, origin, created_at')
         .eq('status', 'pending').order('created_at', { ascending: false }),
       supabase.from('email_triage').select('thread_id, from_name, from_email, subject, snippet, reason, priority, received_at')
         .eq('status', 'open').eq('needs_reply', true).is('action_id', null)
         .order('priority', { ascending: true }).order('received_at', { ascending: false }).limit(20),
       supabase.from('settings').select('inbox_checked_at').maybeSingle(),
+      supabase.from('followups').select('thread_id, to_name, to_email, subject, sent_at')
+        .eq('status', 'open').eq('expects_reply', true).is('action_id', null)
+        .order('sent_at', { ascending: true }).limit(10),
     ]);
     setCheckedAt(st?.inbox_checked_at ?? null);
     if (e1 || e2) setNotice({ tone: 'warn', text: `Couldn't load drafts: ${(e1 ?? e2)!.message}` });
     // Attach when each email arrived and why it was picked, then sort: important first, newest first.
     const list = (acts ?? []) as PendingAction[];
     if (list.length) {
-      const { data: info } = await supabase.from('email_triage').select('action_id, received_at, reason, priority')
-        .in('action_id', list.map((a) => a.id));
+      const ids = list.map((a) => a.id);
+      const [{ data: info }, { data: fu }] = await Promise.all([
+        supabase.from('email_triage').select('action_id, received_at, reason, priority').in('action_id', ids),
+        supabase.from('followups').select('action_id, sent_at').in('action_id', ids),
+      ]);
       const byAction = new Map((info ?? []).map((i) => [i.action_id as string, i]));
-      for (const a of list) a.email = byAction.get(a.id);
-      // Calendar cards first (you asked for them), then emails: important first, newest first.
+      const fuByAction = new Map((fu ?? []).map((f) => [f.action_id as string, f]));
+      for (const a of list) {
+        a.email = byAction.get(a.id);
+        a.followup = fuByAction.get(a.id);
+      }
+      // Within each group: important first, newest first.
       list.sort((x, y) =>
-        Number(isEventAction(y.type)) - Number(isEventAction(x.type)) ||
+        (ORDER[x.type] ?? 3) - (ORDER[y.type] ?? 3) ||
         (x.email?.priority ?? 2) - (y.email?.priority ?? 2) ||
         (y.email?.received_at ?? y.created_at).localeCompare(x.email?.received_at ?? x.created_at));
     }
     setPending(list);
     setWaiting((tri ?? []) as TriageRow[]);
+    setUnanswered((fol ?? []) as FollowupRow[]);
   }, []);
 
   const scan = useCallback(async () => {
@@ -54,7 +75,10 @@ export default function Approve() {
     if (r.data?.busy) setNotice({ tone: 'info', text: 'A check is already running. New drafts will show here in a minute.' });
     else if (r.error && !r.aiRestingUntil) setNotice({ tone: 'warn', text: `Couldn't check your inbox: ${r.error}` });
     else if (r.aiRestingUntil || r.data?.ai_resting_until) setNotice({ tone: 'warn', text: restingMessage(r.aiRestingUntil ?? r.data!.ai_resting_until) });
-    else if (r.data && r.data.drafted > 0) setNotice({ tone: 'ok', text: `Drafted ${r.data.drafted} new ${r.data.drafted === 1 ? 'reply' : 'replies'}.` });
+    else if (r.data && r.data.drafted + (r.data.nudged ?? 0) > 0) {
+      const n = r.data.drafted + (r.data.nudged ?? 0);
+      setNotice({ tone: 'ok', text: `Drafted ${n} new ${n === 1 ? 'email' : 'emails'}.` });
+    }
     else if (r.data) setNotice({ tone: 'ok', text: 'Inbox checked. Nothing new.' });
     await load();
   }, [load]);
@@ -75,9 +99,9 @@ export default function Approve() {
     await load();
   };
 
-  const draftNow = async (t: TriageRow) => {
-    setBusy(t.thread_id);
-    const r = await callFunction<{ actionId: string }>('draft-reply', { thread_id: t.thread_id });
+  const draftNow = async (threadId: string, kind: 'reply' | 'nudge') => {
+    setBusy(threadId);
+    const r = await callFunction<{ actionId: string }>('draft-reply', kind === 'reply' ? { thread_id: threadId } : { nudge_thread_id: threadId });
     setBusy(null);
     if (r.aiRestingUntil) return setNotice({ tone: 'warn', text: restingMessage(r.aiRestingUntil) });
     if (r.error) return setNotice({ tone: 'warn', text: `Couldn't draft: ${r.error}` });
@@ -125,10 +149,16 @@ export default function Approve() {
               <div className="flex min-w-0 flex-col gap-1">
                 <div className="flex items-center gap-2">
                   <h3 className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{a.payload.toName}</h3>
-                  {a.email?.priority === 1 ? (
+                  {a.type === 'email_nudge' ? (
+                    <span className="shrink-0 rounded-full bg-line px-2 py-0.5 text-[11px] font-semibold text-ink">Follow-up</span>
+                  ) : a.email?.priority === 1 ? (
                     <span className="shrink-0 rounded-full bg-rose px-2 py-0.5 text-[11px] font-semibold text-coral">Important</span>
                   ) : null}
-                  {a.email ? <span className="shrink-0 text-xs text-ink-soft">{emailTime(a.email.received_at)}</span> : null}
+                  {a.followup ? (
+                    <span className="shrink-0 text-xs text-ink-soft">No reply · {daysSince(a.followup.sent_at)}</span>
+                  ) : a.email ? (
+                    <span className="shrink-0 text-xs text-ink-soft">{emailTime(a.email.received_at)}</span>
+                  ) : null}
                 </div>
                 <p className="truncate text-sm text-ink-soft">{a.payload.subject}</p>
               </div>
@@ -178,10 +208,37 @@ export default function Approve() {
                 <button
                   type="button"
                   disabled={busy !== null}
-                  onClick={() => draftNow(t)}
+                  onClick={() => draftNow(t.thread_id, 'reply')}
                   className="h-10 shrink-0 rounded-xl border border-line px-3 text-sm font-medium text-coral disabled:opacity-60"
                 >
                   {busy === t.thread_id ? 'Drafting…' : 'Draft'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {unanswered.length > 0 ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">No answer yet · {unanswered.length}</h2>
+          <ul className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-surface">
+            {unanswered.map((f) => (
+              <li key={f.thread_id} className="flex items-center gap-3 px-4 py-3">
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <p className="flex items-baseline gap-2 text-sm">
+                    <span className="truncate font-semibold text-ink">{f.to_name}</span>
+                    <span className="shrink-0 text-xs text-ink-soft">{daysSince(f.sent_at)}</span>
+                  </p>
+                  <p className="truncate text-sm text-ink-soft">{f.subject}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => draftNow(f.thread_id, 'nudge')}
+                  className="h-10 shrink-0 rounded-xl border border-line px-3 text-sm font-medium text-coral disabled:opacity-60"
+                >
+                  {busy === f.thread_id ? 'Drafting…' : 'Nudge'}
                 </button>
               </li>
             ))}

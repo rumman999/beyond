@@ -3,12 +3,15 @@ import {
   base64UrlDecode,
   base64UrlEncode,
   buildReplyRaw,
+  followupCandidate,
   isAutomated,
   isReplyCandidate,
   messageText,
   parseAddress,
+  parseAddressList,
   replySubject,
   stripQuotedAndSignature,
+  theyReplied,
   type GmailMessage,
 } from './mail-utils';
 
@@ -86,5 +89,39 @@ describe('buildReplyRaw', () => {
     expect(decoded).toMatch(/Subject: =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=/);
     const bodyB64 = decoded.split('\r\n\r\n')[1];
     expect(new TextDecoder().decode(Uint8Array.from(atob(bodyB64), (c) => c.charCodeAt(0)))).toBe('ধন্যবাদ!\r\nSee you.');
+  });
+});
+
+describe('follow-ups', () => {
+  const NOW = Date.parse('2026-12-17T12:00:00Z');
+  const sent = (to: string, daysAgo: number, subject = 'Proposal', extra: Record<string, string> = {}): GmailMessage => ({
+    ...msg(ME, { To: to, Subject: subject, ...extra }, ['SENT']),
+    internalDate: String(NOW - daysAgo * 86_400_000),
+    snippet: 'Could you send the numbers by Friday?',
+  });
+  const got = (from: string, daysAgo: number): GmailMessage => ({ ...msg(from), internalDate: String(NOW - daysAgo * 86_400_000) });
+
+  it('parses address lists with commas inside quotes', () => {
+    expect(parseAddressList('"Rahman, Karim" <k@x.com>, s@y.com')).toEqual([
+      { name: 'Rahman, Karim', email: 'k@x.com' },
+      { name: 's@y.com', email: 's@y.com' },
+    ]);
+  });
+  it('finds my unanswered email after 4 days', () => {
+    const c = followupCandidate('t1', [got('Karim <k@x.com>', 9), sent('Karim <k@x.com>', 5)], ME, NOW);
+    expect(c).toMatchObject({ threadId: 't1', toEmail: 'k@x.com', toName: 'Karim', subject: 'Proposal' });
+  });
+  it('waits until 4 days have passed', () => {
+    expect(followupCandidate('t1', [sent('k@x.com', 3)], ME, NOW)).toBeNull();
+  });
+  it('skips threads where they wrote last', () => {
+    const m = [sent('k@x.com', 6), got('k@x.com', 5)];
+    expect(followupCandidate('t1', m, ME, NOW)).toBeNull();
+    expect(theyReplied(m, ME)).toBe(true);
+  });
+  it('skips no-reply recipients, notes to myself and calendar replies', () => {
+    expect(followupCandidate('t1', [sent('no-reply@shop.com', 5)], ME, NOW)).toBeNull();
+    expect(followupCandidate('t1', [sent(ME, 5)], ME, NOW)).toBeNull();
+    expect(followupCandidate('t1', [sent('k@x.com', 5, 'Accepted: Sync @ Thu')], ME, NOW)).toBeNull();
   });
 });

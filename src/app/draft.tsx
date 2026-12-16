@@ -3,7 +3,7 @@ import { Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Banner } from '@/components/Banner';
 import { Screen } from '@/components/Screen';
-import { callFunction, emailTime, restingMessage, type PendingAction } from '@/lib/api';
+import { callFunction, daysSince, emailTime, restingMessage, type PendingAction } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
 // Static export: the draft id comes in as ?id=… rather than a dynamic route segment.
@@ -17,6 +17,7 @@ export default function Draft() {
   const [busy, setBusy] = useState<'send' | 'skip' | 'redraft' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [why, setWhy] = useState<{ reason: string | null; received_at: string } | null>(null);
+  const [sentAt, setSentAt] = useState<string | null>(null); // follow-ups: when his unanswered email went out
 
   const load = async () => {
     const { data } = await supabase.from('actions').select('id, type, title, payload, model, origin, created_at, status')
@@ -26,8 +27,13 @@ export default function Draft() {
     setAction(a);
     setSubject(a.payload.subject);
     setBody(a.payload.body);
-    const { data: t } = await supabase.from('email_triage').select('reason, received_at').eq('action_id', a.id).maybeSingle();
-    setWhy(t);
+    if (a.type === 'email_nudge') {
+      const { data: f } = await supabase.from('followups').select('sent_at').eq('action_id', a.id).maybeSingle();
+      setSentAt(f?.sent_at ?? null);
+    } else {
+      const { data: t } = await supabase.from('email_triage').select('reason, received_at').eq('action_id', a.id).maybeSingle();
+      setWhy(t);
+    }
   };
 
   useEffect(() => {
@@ -79,6 +85,12 @@ export default function Draft() {
                 <span className="text-ink">{emailTime(why.received_at)}</span>
               </p>
             ) : null}
+            {sentAt ? (
+              <p className="text-sm">
+                <span className="inline-block w-20 text-ink-soft">You wrote</span>
+                <span className="text-ink">{emailTime(sentAt)}</span>
+              </p>
+            ) : null}
             <label className="flex items-center text-sm">
               <span className="w-20 shrink-0 text-ink-soft">Subject</span>
               <input
@@ -106,6 +118,7 @@ export default function Draft() {
           ) : null}
 
           {why?.reason ? <p className="text-sm text-ink-soft">Why it needs a reply: {why.reason}</p> : null}
+          {sentAt ? <p className="text-sm text-ink-soft">No answer for {daysSince(sentAt)}. This nudge goes in the same thread.</p> : null}
 
           <div className="flex flex-col gap-2">
             <label htmlFor="change" className="text-sm text-ink-soft">

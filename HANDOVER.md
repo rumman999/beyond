@@ -54,3 +54,7 @@ Google connections, drafts and logs from development are **not** carried over.
 - The deploy script sets this up on its own. It makes a new random scheduler secret on every run and stores it in the function secrets and in Vault. It needs `openssl`, which Git Bash includes.
 - The check runs every 30 minutes from 06:30 to 00:00 (midnight) in the timezone set in `settings` (Asia/Dhaka by default). The quiet hours are set in `svc_cron_inbox_scan()` in `supabase/migrations/20261218000007_inbox_cron_hours.sql`.
 - To pause it, open the Supabase dashboard, go to Integrations → Cron, and turn off `beyond-inbox-scan`.
+- The same check also does follow-ups and meeting prep (PDF §3):
+  - **Follow-ups:** sent emails from the last 15 days with no answer after 4 days. One cheap AI call skips mails that never needed an answer (thank-yous, FYIs). Nudges share the reply budget and the reserve, and each thread gets one nudge at most. Skipped nudges are not offered again.
+  - **Meeting prep:** timed meetings in the next 12 hours with someone from outside his email domain. With a personal address (gmail.com etc.), every other guest counts. At most 8 notes a day. "Who" and "last contact" come from Calendar and Gmail without AI.
+  - Settings for both are at the top of `supabase/functions/_shared/followups.ts` and `supabase/functions/_shared/prep.ts`.

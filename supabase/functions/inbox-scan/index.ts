@@ -1,16 +1,23 @@
-// Finds emails that need a reply, lets the AI sort them, and auto-drafts the most important ones.
-// Free-tier friendly: rules filter first, the AI judges up to 20 threads in ONE call,
-// and automatic drafts stop while the strong models have only the reserve left (the rest on tap).
+// The 30-minute check (also the Check inbox button):
+//  1. meeting prep for meetings with outside people in the next 12 hours,
+//  2. emails that need a reply: rules filter, the AI judges up to 20 threads in ONE call, auto-drafts,
+//  3. follow-ups: sent emails with no answer after 4 days get a drafted nudge.
+// Free-tier friendly: automatic drafts and nudges stop while the strong models have only the
+// reserve left (the reserve is for briefs and meeting prep; everything else on tap).
 import { admin, allowedUser, isCronRequest, requireAllowedUser } from '../_shared/admin.ts';
 import { ai, AIRestingError } from '../_shared/ai/index.ts';
 import { draftReply } from '../_shared/drafts.ts';
+import { draftNudge, scanFollowups } from '../_shared/followups.ts';
+import { prepMeetings } from '../_shared/prep.ts';
 import { getAccessToken } from '../_shared/google/client.ts';
 import { listReplyCandidates } from '../_shared/google/gmail.ts';
 import { handle } from '../_shared/handler.ts';
 import type { User } from 'npm:@supabase/supabase-js@2';
 import { displayName } from '../_shared/user.ts';
 
-const DRAFTS_PER_RUN = 3; // keeps one run well inside the 150 s function limit
+const DRAFTS_PER_RUN = 3; // replies + nudges per run, keeps one run well inside the 150 s function limit
+const PREP_AI_PER_RUN = 2;
+const RUN_BUDGET_MS = 100_000; // no new AI work after this, so a run never hits the 150 s limit
 
 type Verdict = { id: string; needs_reply: boolean; priority: 1 | 2 | 3; reason: string };
 
@@ -39,7 +46,19 @@ Deno.serve(handle(async (req) => {
 }));
 
 async function scan(user: User, now: string) {
+  const deadline = Date.now() + RUN_BUDGET_MS;
   const token = await getAccessToken(user.id);
+
+  // 0. Meeting prep first: it is the most time-sensitive and has its own daily cap.
+  let prepared = 0;
+  let prepResting: string | null = null;
+  try {
+    const r = await prepMeetings({ userId: user.id, myEmail: user.email!, token, now: new Date(now), maxAI: PREP_AI_PER_RUN, deadline });
+    prepared = r.prepared;
+    prepResting = r.aiRestingUntil;
+  } catch (e) {
+    console.error('meeting prep failed', (e as Error).message); // never blocks the inbox check
+  }
 
   // 1. Candidates by rules (no AI).
   const candidates = await listReplyCandidates(token, user.email!);
@@ -105,21 +124,24 @@ async function scan(user: User, now: string) {
     }
   }
 
-  // 3. Auto-draft the most important ones while the strong models have more than the reserve left.
-  //    The reserve (app_config.draft_reserve, default 25) is kept for briefs and meeting prep.
+  // 3. Auto-draft the most important replies, then nudges, while the strong models have more than
+  //    the reserve left (app_config.draft_reserve, default 25), kept for briefs and meeting prep.
   let drafted = 0;
+  let nudged = 0;
+  let allowance = 0;
   if (!aiResting) {
     const [{ data: strongLeft }, { data: cfg }] = await Promise.all([
       admin.rpc('svc_ai_strong_left'),
       admin.from('app_config').select('draft_reserve').single(),
     ]);
     const reserve = cfg?.draft_reserve ?? 25;
-    const allowance = Math.min(DRAFTS_PER_RUN, Math.max(0, (strongLeft ?? 0) - reserve));
+    allowance = Math.min(DRAFTS_PER_RUN, Math.max(0, (strongLeft ?? 0) - reserve));
     if (allowance > 0) {
       const { data: todo } = await admin.from('email_triage').select('thread_id')
         .eq('user_id', user.id).eq('status', 'open').eq('needs_reply', true)
         .order('priority', { ascending: true }).order('received_at', { ascending: false }).limit(allowance);
       for (const t of todo ?? []) {
+        if (Date.now() > deadline) break;
         try {
           await draftReply({ userId: user.id, myEmail: user.email!, myName: displayName(user), token, threadId: t.thread_id, origin: 'auto' });
           drafted++;
@@ -131,7 +153,36 @@ async function scan(user: User, now: string) {
     }
   }
 
+  // 4. Follow-ups: find sent threads with no answer (rules + one light AI call), then nudge with what's left.
+  try {
+    if (Date.now() < deadline) {
+      const r = await scanFollowups(user.id, token, user.email!, now);
+      aiResting ??= r.aiRestingUntil;
+    }
+    const left = allowance - drafted;
+    if (!aiResting && left > 0) {
+      const { data: due } = await admin.from('followups').select('thread_id')
+        .eq('user_id', user.id).eq('status', 'open').eq('expects_reply', true)
+        .order('sent_at', { ascending: true }).limit(left);
+      for (const f of due ?? []) {
+        if (Date.now() > deadline) break;
+        try {
+          await draftNudge({ userId: user.id, myEmail: user.email!, myName: displayName(user), token, threadId: f.thread_id, origin: 'auto' });
+          nudged++;
+        } catch (e) {
+          if (e instanceof AIRestingError) { aiResting = e.until?.toISOString() ?? 'unknown'; break; }
+          console.error('nudge failed', f.thread_id, (e as Error).message);
+        }
+      }
+    }
+  } catch (e) {
+    console.error('follow-ups failed', (e as Error).message); // never blocks the inbox check
+  }
+
   const { count: waiting } = await admin.from('email_triage').select('thread_id', { count: 'exact', head: true })
     .eq('user_id', user.id).eq('status', 'open').eq('needs_reply', true);
-  return { candidates: candidates.length, needs_reply_without_draft: waiting ?? 0, drafted, ai_resting_until: aiResting };
+  return {
+    candidates: candidates.length, needs_reply_without_draft: waiting ?? 0, drafted, nudged, prepared,
+    ai_resting_until: aiResting ?? prepResting,
+  };
 }

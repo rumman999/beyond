@@ -55,7 +55,37 @@ export type PendingAction = {
   created_at: string;
   /** From email_triage: when the email arrived and why the AI picked it. */
   email?: { received_at: string; reason: string | null; priority: number | null };
+  /** From followups (nudges only): when he sent the email that got no answer. */
+  followup?: { sent_at: string };
 };
+
+/** A sent email still waiting for an answer, not nudged yet. */
+export type FollowupRow = { thread_id: string; to_name: string; to_email: string; subject: string; sent_at: string };
+
+export type PrepPerson = {
+  name: string; email: string; last_at: string | null; last_subject: string | null; last_dir: 'from' | 'to' | null;
+};
+export type MeetingPrep = {
+  event_id: string; summary: string; start_at: string; end_at: string; location: string | null; link: string | null;
+  people: PrepPerson[]; about: string | null; goals: string[]; model: string | null;
+};
+
+/** "5 days" since an instant. */
+export function daysSince(iso: string): string {
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  return d === 1 ? '1 day' : `${d} days`;
+}
+
+/** Meeting time in the phone's local time: "Today, 3:00 – 4:00 PM", "Tomorrow, 9:30 – 10:00 AM". */
+export function meetingTime(start: string, end: string): string {
+  const s = new Date(start);
+  const e = new Date(end);
+  const t = (d: Date) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(s) - day(new Date())) / 86_400_000);
+  const label = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : s.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  return `${label}, ${t(s)} – ${t(e)}`;
+}
 
 /** When an email arrived, in the phone's local time: "10:42 AM", "Yesterday, 4:10 PM", "Mon 14 Dec, 9:00 AM". */
 export function emailTime(iso: string): string {
