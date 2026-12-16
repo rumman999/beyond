@@ -64,7 +64,7 @@ export default function Goals() {
       ) : (
         <>
           {rows.map((r, i) => (
-            <fieldset key={r.id ?? `new-${i}`} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+            <fieldset key={r.id ?? `new-${i}`} className="flex min-w-0 flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
               <legend className="sr-only">{r.name || 'New goal'}</legend>
               <div className="flex gap-2">
                 <input
@@ -90,7 +90,7 @@ export default function Goals() {
                   onChange={(e) => update(i, { target: e.target.value.replace(/[^\d.]/g, '') })}
                   inputMode="decimal"
                   aria-label="Weekly target"
-                  className={`${FIELD} w-24`}
+                  className={`${FIELD} w-20 shrink-0`}
                 />
                 <input
                   value={r.unit}
@@ -101,7 +101,7 @@ export default function Goals() {
                   maxLength={20}
                   className={`${FIELD} flex-1`}
                 />
-                <span className="shrink-0 text-sm text-ink-soft">a week</span>
+                <span className="shrink-0 text-sm text-ink-soft">/ week</span>
               </div>
             </fieldset>
           ))}

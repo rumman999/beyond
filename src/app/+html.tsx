@@ -9,6 +9,13 @@ export default function Root({ children }: PropsWithChildren) {
     <html lang="en" {...htmlAttributes}>
       <head>
         <meta charSet="utf-8" />
+        {/* Theme before first paint: light unless dark was chosen in Settings (src/lib/theme.ts). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(localStorage.getItem('beyond-theme')==='dark'){document.documentElement.classList.add('dark');}}catch(e){}",
+          }}
+        />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <title>Beyond</title>
         <meta name="theme-color" content="#fffaf8" />

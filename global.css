@@ -18,21 +18,22 @@
   --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #171211;
-    --color-surface: #221b1a;
-    --color-line: #3a2e2c;
-    --color-ink: #f6eeec;
-    --color-ink-soft: #b8a9a6;
-    --color-rose: #3a1f21;
-    --color-rose-line: #5c2d31;
-    --color-coral: #f0646b;
-    --color-coral-press: #ff7d83;
-    --color-sky: #1c2a3d;
-    --color-sky-ink: #9cc3f5;
-    --color-ok: #5fd39a;
-  }
+/* Dark mode is a choice in Settings (default: light). The class is set in +html.tsx before first paint. */
+:root { color-scheme: light; }
+:root.dark { color-scheme: dark; }
+:root.dark {
+  --color-bg: #171211;
+  --color-surface: #221b1a;
+  --color-line: #3a2e2c;
+  --color-ink: #f6eeec;
+  --color-ink-soft: #b8a9a6;
+  --color-rose: #3a1f21;
+  --color-rose-line: #5c2d31;
+  --color-coral: #f0646b;
+  --color-coral-press: #ff7d83;
+  --color-sky: #1c2a3d;
+  --color-sky-ink: #9cc3f5;
+  --color-ok: #5fd39a;
 }
 
 html, body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); }

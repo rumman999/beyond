@@ -1,6 +1,7 @@
 import { Lock } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AiBudgetCard } from '@/components/AiBudgetCard';
+import { AppearanceCard } from '@/components/AppearanceCard';
 import { NotificationsCard } from '@/components/NotificationsCard';
 import { TopicsCard } from '@/components/TopicsCard';
 import { Card, Screen } from '@/components/Screen';
@@ -128,6 +129,8 @@ export default function Settings() {
         </div>
         <p className="mt-2 text-xs text-ink-soft">{saving ? 'Saving…' : 'The app itself stays in English.'}</p>
       </Card>
+
+      <AppearanceCard />
 
       <button type="button" onClick={signOut} className="h-11 rounded-xl text-sm font-medium text-ink-soft">
         Sign out
