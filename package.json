@@ -21,16 +21,20 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "~19.3.0",
     "postcss": "^8.5.35",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "workbox-cli": "^7.4.1"
   },
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "build:web": "expo export -p web",
-    "typecheck": "tsc --noEmit"
+    "build:web": "expo export -p web && workbox generateSW workbox-config.cjs",
+    "typecheck": "tsc --noEmit",
+    "icons": "node scripts/make-icons.mjs",
+    "deploy:backend": "bash scripts/deploy-backend.sh"
   },
   "private": true
 }

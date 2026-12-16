@@ -24,7 +24,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx expo export -p web
+      - run: npm run build:web
         env:
           # Public values (publishable key is safe in the browser). Set in repo Settings → Secrets and variables → Actions → Variables.
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}

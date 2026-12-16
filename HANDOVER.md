@@ -1,0 +1,51 @@
+# Beyond — handover checklist
+
+During development Beyond runs on the developer's own Supabase project and AI keys.
+Follow this list to move it onto the owner's accounts. Nothing in the code changes; only settings do.
+Expect about an hour.
+
+## 1. Supabase (owner's account)
+1. Sign in to supabase.com **with the owner's login** and create an organization and a project
+   (name `Beyond`, region Singapore). Save the database password in the password manager.
+2. Organization → Members → invite the developer as **Owner**.
+3. Project Settings → API Keys: note the **Project URL** and the **publishable key** (`sb_publishable_…`).
+4. Authentication → URL Configuration:
+   - Site URL: the live app address (today `https://rumman.is-a.dev/beyond/`).
+   - Redirect URLs: `<live app address>**` (and `http://localhost:8081/**` for development).
+
+## 2. Google Cloud
+- If the project stays on the developer's account: it already has the owner added as **Owner** in IAM.
+- Google Auth Platform → **Clients** → the Web client → Authorized redirect URIs:
+  add `https://<new-project-ref>.supabase.co/auth/v1/callback` (copy it from Supabase → Authentication →
+  Sign In / Providers → Google).
+- Supabase → Authentication → Sign In / Providers → **Google**: turn on and paste the Client ID and secret.
+- Gmail, Google Calendar and Google Drive APIs must be **enabled in the same project** as the OAuth client.
+- Google Auth Platform → Audience: the app must be **In production** (not Testing), otherwise sign-in
+  expires every 7 days. Branding needs the home page, privacy policy link and authorized domain.
+
+## 3. AI keys (owner's accounts)
+Create one key each under the owner's logins: Google AI Studio (Gemini), Groq, OpenRouter.
+Paid plans are strongly recommended before real email is used: Google's Gmail data policy (Limited Use)
+does not allow sending Gmail data to AI services that may train on it, and free plans may.
+
+## 4. Deploy the backend
+1. Copy `.env.backend.example` to `.env.backend` and fill in the owner's values
+   (`ALLOWED_EMAIL` = the owner's Gmail). Never commit this file.
+2. Run once on this machine: `npx supabase login` (log in as a member of the owner's organization).
+3. Run `npm run deploy:backend`. It links the project, applies all migrations, sets the allowed email,
+   uploads the secrets and deploys every Edge Function.
+
+## 5. Point the app at the new backend
+- GitHub repo → Settings → Secrets and variables → Actions → **Variables**:
+  update `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+- `src/lib/config.ts`: set `CONTACT_EMAIL` to the owner's contact address (shown on the privacy page).
+- Push to `main` (or re-run the "Deploy to GitHub Pages" workflow).
+
+## 6. First sign-in
+The owner opens the app, taps **Continue with Google**, accepts the permissions, then checks
+More → Settings: Gmail, Calendar and Drive should all say **Connected**.
+Google connections, drafts and logs from development are **not** carried over.
+
+## Gotchas found during development
+- Windows: keep `.env.backend` values simple; the deploy script strips Windows line endings itself.
+- If Settings says "API not enabled in Google Cloud", the API is enabled in a different project than the OAuth client.

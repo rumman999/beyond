@@ -12,3 +12,6 @@ export function appUrl(path = '/'): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   return `${origin}${BASE_PATH}${path}`;
 }
+
+// Shown on the public privacy policy page. Change at handover to the boss's contact address.
+export const CONTACT_EMAIL = 'REPLACE_WITH_CONTACT_EMAIL';
