@@ -16,13 +16,14 @@ export default function Approve() {
   const [notice, setNotice] = useState<{ tone: 'info' | 'warn' | 'ok'; text: string } | null>(null);
 
   const load = useCallback(async () => {
-    const [{ data: acts }, { data: tri }] = await Promise.all([
+    const [{ data: acts, error: e1 }, { data: tri, error: e2 }] = await Promise.all([
       supabase.from('actions').select('id, type, title, payload, model, origin, created_at')
         .eq('status', 'pending').order('created_at', { ascending: false }),
       supabase.from('email_triage').select('thread_id, from_name, from_email, subject, snippet, reason, priority, received_at')
         .eq('status', 'open').eq('needs_reply', true).is('action_id', null)
         .order('priority', { ascending: true }).order('received_at', { ascending: false }).limit(20),
     ]);
+    if (e1 || e2) setNotice({ tone: 'warn', text: `Couldn't load drafts: ${(e1 ?? e2)!.message}` });
     setPending((acts ?? []) as PendingAction[]);
     setWaiting((tri ?? []) as TriageRow[]);
   }, []);
