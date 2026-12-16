@@ -20,6 +20,7 @@ function Li({ children }: { children: ReactNode }) {
 
 export default function Privacy() {
   return (
+    <div className="h-full min-h-0 flex-1 overflow-y-auto">
     <main className="safe-top mx-auto w-full max-w-2xl px-5 pb-16 pt-8">
       <p className="text-sm font-semibold uppercase tracking-wide text-coral">Beyond</p>
       <h1 className="mt-1 text-3xl font-bold tracking-tight text-ink">Privacy policy</h1>
@@ -88,5 +89,6 @@ export default function Privacy() {
         Questions about this policy: <a className="text-coral underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
       </P>
     </main>
+    </div>
   );
 }
