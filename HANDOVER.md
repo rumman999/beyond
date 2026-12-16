@@ -49,3 +49,8 @@ Google connections, drafts and logs from development are **not** carried over.
 ## Gotchas found during development
 - Windows: keep `.env.backend` values simple; the deploy script strips Windows line endings itself.
 - If Settings says "API not enabled in Google Cloud", the API is enabled in a different project than the OAuth client.
+
+## Automatic inbox check
+- The deploy script sets this up on its own. It makes a new random scheduler secret on every run and stores it in the function secrets and in Vault. It needs `openssl`, which Git Bash includes.
+- The check runs every 30 minutes, 08:00–22:30 Asia/Dhaka. To change the times, edit the `cron.schedule` line in `supabase/migrations/20261217000006_inbox_cron.sql`; the times there are in UTC.
+- To pause it, open the Supabase dashboard, go to Integrations → Cron, and turn off `beyond-inbox-scan`.
