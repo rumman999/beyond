@@ -13,7 +13,9 @@ module.exports = {
       // Pages: always try the network first so updates show up; fall back to cache offline.
       urlPattern: ({ request }) => request.mode === 'navigate',
       handler: 'NetworkFirst',
-      options: { cacheName: 'pages', networkTimeoutSeconds: 3 },
+      // GitHub Pages sends max-age=600; 'no-cache' makes the browser re-check with the server
+      // (cheap 304 via ETag) so a new release shows on the next open, not 10 minutes later.
+      options: { cacheName: 'pages', networkTimeoutSeconds: 3, fetchOptions: { cache: 'no-cache' } },
     },
     {
       urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',
