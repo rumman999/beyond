@@ -1,12 +1,13 @@
 {
   "name": "Beyond",
   "short_name": "Beyond",
-  "start_url": "/",
+  "start_url": "/beyond/",
+  "scope": "/beyond/",
   "display": "standalone",
   "background_color": "#fffaf8",
   "theme_color": "#fffaf8",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "/beyond/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/beyond/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }
