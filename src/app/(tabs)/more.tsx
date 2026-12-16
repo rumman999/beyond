@@ -1,9 +1,18 @@
-import { Card, Screen } from '@/components/Screen';
+import { Link } from 'expo-router';
+import { ChevronRight, Settings as SettingsIcon } from 'lucide-react';
+import { Screen } from '@/components/Screen';
 
 export default function More() {
   return (
     <Screen title="More" subtitle="Socials and settings.">
-      <Card><p className="text-sm text-ink-soft">Settings: connect Gmail, Calendar and Drive.</p></Card>
+      <Link
+        href="/settings"
+        className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 text-ink"
+      >
+        <SettingsIcon size={20} aria-hidden />
+        <span className="flex-1 text-base font-medium">Settings</span>
+        <ChevronRight size={18} aria-hidden />
+      </Link>
     </Screen>
   );
 }
