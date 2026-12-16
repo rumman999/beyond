@@ -3,7 +3,7 @@ import { History, Lock, Mail, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Banner } from '@/components/Banner';
 import { Screen } from '@/components/Screen';
-import { callFunction, restingMessage, timeAgo, type PendingAction, type TriageRow } from '@/lib/api';
+import { callFunction, emailTime, restingMessage, type PendingAction, type TriageRow } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
 type ScanResult = { candidates: number; needs_reply_without_draft: number; drafted: number; ai_resting_until: string | null };
@@ -24,7 +24,18 @@ export default function Approve() {
         .order('priority', { ascending: true }).order('received_at', { ascending: false }).limit(20),
     ]);
     if (e1 || e2) setNotice({ tone: 'warn', text: `Couldn't load drafts: ${(e1 ?? e2)!.message}` });
-    setPending((acts ?? []) as PendingAction[]);
+    // Attach when each email arrived and why it was picked, then sort: important first, newest first.
+    const list = (acts ?? []) as PendingAction[];
+    if (list.length) {
+      const { data: info } = await supabase.from('email_triage').select('action_id, received_at, reason, priority')
+        .in('action_id', list.map((a) => a.id));
+      const byAction = new Map((info ?? []).map((i) => [i.action_id as string, i]));
+      for (const a of list) a.email = byAction.get(a.id);
+      list.sort((x, y) =>
+        (x.email?.priority ?? 2) - (y.email?.priority ?? 2) ||
+        (y.email?.received_at ?? y.created_at).localeCompare(x.email?.received_at ?? x.created_at));
+    }
+    setPending(list);
     setWaiting((tri ?? []) as TriageRow[]);
   }, []);
 
@@ -92,11 +103,14 @@ export default function Approve() {
           pending.map((a) => (
             <article key={a.id} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
               <div className="flex items-center justify-between text-xs text-ink-soft">
-                <span className="font-semibold uppercase tracking-wide text-sky-ink">Email reply</span>
-                <span>{timeAgo(a.created_at)}</span>
+                <span className="font-semibold uppercase tracking-wide text-sky-ink">
+                  Reply{a.email?.priority === 1 ? ' · Important' : ''}
+                </span>
+                {a.email ? <span>Received {emailTime(a.email.received_at)}</span> : null}
               </div>
               <h3 className="text-base font-semibold text-ink">{a.title}</h3>
               <p className="text-sm text-ink-soft">{a.payload.subject}</p>
+              {a.email?.reason ? <p className="text-xs italic text-ink-soft">Why: {a.email.reason}</p> : null}
               <p className="line-clamp-3 whitespace-pre-line text-sm text-ink">{a.payload.body}</p>
               {a.model ? <p className="text-xs text-ink-soft">Drafted by {a.model}</p> : null}
               <div className="mt-1 flex gap-2">
@@ -137,9 +151,12 @@ export default function Approve() {
                 <Mail size={18} aria-hidden />
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p className="truncate text-sm font-semibold text-ink">{t.from_name}</p>
+                <p className="flex items-baseline justify-between gap-2 text-sm">
+                  <span className="truncate font-semibold text-ink">{t.from_name}</span>
+                  <span className="shrink-0 text-xs text-ink-soft">{emailTime(t.received_at)}</span>
+                </p>
                 <p className="truncate text-sm text-ink">{t.subject}</p>
-                {t.reason ? <p className="text-xs text-ink-soft">{t.reason}</p> : null}
+                {t.reason ? <p className="text-xs italic text-ink-soft">Why: {t.reason}</p> : null}
               </div>
               <button
                 type="button"

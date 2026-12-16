@@ -3,6 +3,7 @@
 // and at most AUTO_DRAFTS_PER_DAY drafts are made automatically (the rest on tap).
 import { admin, requireAllowedUser } from '../_shared/admin.ts';
 import { ai, AIRestingError } from '../_shared/ai/index.ts';
+import { nextMidnight } from '../_shared/ai/router.ts';
 import { draftReply } from '../_shared/drafts.ts';
 import { getAccessToken } from '../_shared/google/client.ts';
 import { listReplyCandidates } from '../_shared/google/gmail.ts';
@@ -86,8 +87,9 @@ Deno.serve(handle(async (req) => {
   // 3. Auto-draft the most important ones, within today's budget.
   let drafted = 0;
   if (!aiResting) {
-    const startOfDay = new Date();
-    startOfDay.setUTCHours(0, 0, 0, 0);
+    // "Today" starts at midnight in the user's timezone (default Asia/Dhaka), not UTC.
+    const { data: st } = await admin.from('settings').select('timezone').eq('user_id', user.id).maybeSingle();
+    const startOfDay = new Date(nextMidnight(st?.timezone ?? 'Asia/Dhaka', new Date()).getTime() - 86_400_000);
     const { count } = await admin.from('actions').select('id', { count: 'exact', head: true })
       .eq('user_id', user.id).eq('origin', 'auto').eq('type', 'email_reply').gte('created_at', startOfDay.toISOString());
     const allowance = Math.min(DRAFTS_PER_RUN, AUTO_DRAFTS_PER_DAY - (count ?? 0));

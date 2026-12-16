@@ -42,7 +42,23 @@ export type PendingAction = {
   model: string | null;
   origin: string;
   created_at: string;
+  /** From email_triage: when the email arrived and why the AI picked it. */
+  email?: { received_at: string; reason: string | null; priority: number | null };
 };
+
+/** When an email arrived, in the phone's local time: "10:42 AM", "Yesterday, 4:10 PM", "Mon 14 Dec, 9:00 AM". */
+export function emailTime(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diffDays = Math.round((day(now) - day(d)) / 86400000);
+  if (diffDays === 0) return time;
+  if (diffDays === 1) return `Yesterday, ${time}`;
+  return `${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`;
+}
+
+export const PRIORITY_LABEL: Record<number, string> = { 1: 'Important', 2: 'Normal', 3: 'Low' };
 
 export type TriageRow = {
   thread_id: string;
