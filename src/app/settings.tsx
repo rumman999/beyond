@@ -1,5 +1,6 @@
 import { Lock } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { AiBudgetCard } from '@/components/AiBudgetCard';
 import { Card, Screen } from '@/components/Screen';
 import { readFunctionError, useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
@@ -47,7 +48,6 @@ export default function Settings() {
 
   return (
     <Screen title="Settings" back={{ href: '/more', label: 'More' }}>
-
       {connectError ? (
         <Card tone="rose">
           <p className="text-sm text-ink">Google connection failed: {connectError}</p>
@@ -90,6 +90,8 @@ export default function Settings() {
           </button>
         )}
       </Card>
+
+      <AiBudgetCard />
 
       <Card>
         <h2 className="flex items-center gap-2 text-base font-semibold text-ink">

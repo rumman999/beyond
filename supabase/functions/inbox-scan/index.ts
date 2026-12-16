@@ -1,9 +1,8 @@
 // Finds emails that need a reply, lets the AI sort them, and auto-drafts the most important ones.
 // Free-tier friendly: rules filter first, the AI judges up to 20 threads in ONE call,
-// and at most AUTO_DRAFTS_PER_DAY drafts are made automatically (the rest on tap).
+// and automatic drafts stop while the strong models have only the reserve left (the rest on tap).
 import { admin, allowedUser, isCronRequest, requireAllowedUser } from '../_shared/admin.ts';
 import { ai, AIRestingError } from '../_shared/ai/index.ts';
-import { nextMidnight } from '../_shared/ai/router.ts';
 import { draftReply } from '../_shared/drafts.ts';
 import { getAccessToken } from '../_shared/google/client.ts';
 import { listReplyCandidates } from '../_shared/google/gmail.ts';
@@ -11,7 +10,6 @@ import { handle } from '../_shared/handler.ts';
 import type { User } from 'npm:@supabase/supabase-js@2';
 import { displayName } from '../_shared/user.ts';
 
-const AUTO_DRAFTS_PER_DAY = 10;
 const DRAFTS_PER_RUN = 3; // keeps one run well inside the 150 s function limit
 
 type Verdict = { id: string; needs_reply: boolean; priority: 1 | 2 | 3; reason: string };
@@ -107,15 +105,16 @@ async function scan(user: User, now: string) {
     }
   }
 
-  // 3. Auto-draft the most important ones, within today's budget.
+  // 3. Auto-draft the most important ones while the strong models have more than the reserve left.
+  //    The reserve (app_config.draft_reserve, default 25) is kept for briefs and meeting prep.
   let drafted = 0;
   if (!aiResting) {
-    // "Today" starts at midnight in the user's timezone (default Asia/Dhaka), not UTC.
-    const { data: st } = await admin.from('settings').select('timezone').eq('user_id', user.id).maybeSingle();
-    const startOfDay = new Date(nextMidnight(st?.timezone ?? 'Asia/Dhaka', new Date()).getTime() - 86_400_000);
-    const { count } = await admin.from('actions').select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id).eq('origin', 'auto').eq('type', 'email_reply').gte('created_at', startOfDay.toISOString());
-    const allowance = Math.min(DRAFTS_PER_RUN, AUTO_DRAFTS_PER_DAY - (count ?? 0));
+    const [{ data: strongLeft }, { data: cfg }] = await Promise.all([
+      admin.rpc('svc_ai_strong_left'),
+      admin.from('app_config').select('draft_reserve').single(),
+    ]);
+    const reserve = cfg?.draft_reserve ?? 25;
+    const allowance = Math.min(DRAFTS_PER_RUN, Math.max(0, (strongLeft ?? 0) - reserve));
     if (allowance > 0) {
       const { data: todo } = await admin.from('email_triage').select('thread_id')
         .eq('user_id', user.id).eq('status', 'open').eq('needs_reply', true)
