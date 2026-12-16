@@ -52,3 +52,29 @@ export async function uploadFile(
 }
 
 export const GOOGLE_DOC = 'application/vnd.google-apps.document';
+
+/** Exports a Google Doc as PDF bytes (Drive limit: 10 MB). */
+export async function exportPdf(token: string, fileId: string): Promise<Uint8Array> {
+  const res = await fetch(`${FILES}/${fileId}/export?mimeType=application/pdf`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(`drive_export_${res.status}: ${(await res.text()).slice(0, 200)}`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+/** Deletes a file Beyond created (used for the temporary Doc after the PDF is saved). */
+export async function deleteFile(token: string, fileId: string): Promise<void> {
+  const res = await fetch(`${FILES}/${fileId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok && res.status !== 404) throw new Error(`drive_delete_${res.status}`);
+}
+
+/** An email (HTML) saved as a PDF: Drive turns it into a Doc, exports a PDF, and the Doc is removed. */
+export async function saveHtmlAsPdf(token: string, f: { name: string; folderId: string; html: string }): Promise<DriveFile> {
+  const doc = await uploadFile(token, { name: f.name, folderId: f.folderId, mime: 'text/html', bytes: new TextEncoder().encode(f.html), convertTo: GOOGLE_DOC });
+  try {
+    const pdf = await exportPdf(token, doc.id);
+    const saved = await uploadFile(token, { name: `${f.name}.pdf`, folderId: f.folderId, mime: 'application/pdf', bytes: pdf });
+    await deleteFile(token, doc.id).catch(() => {});
+    return saved;
+  } catch {
+    return doc; // the Doc is still a usable copy if the PDF step fails
+  }
+}

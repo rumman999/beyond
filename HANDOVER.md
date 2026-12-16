@@ -76,7 +76,7 @@ Google connections, drafts and logs from development are **not** carried over.
 
 ## Money
 - **The `money` function** runs at 9:00 AM from the hourly timer. On the first run it looks back 90 days, and it runs every hour until that look-back is done.
-- **What it does:** files receipts to Drive under `Beyond/Receipts/YYYY-MM`. A PDF attachment is uploaded as is; otherwise the email is saved as a Google Doc.
+- **What it does:** files receipts to Drive under `Beyond/Receipts/YYYY-MM`. A PDF attachment is uploaded as is; otherwise the email is saved as a PDF (Drive converts it to a Doc, exports a PDF, and the Doc is deleted).
 - **How it reads them:**
   - Amounts and currencies are read by rules (`_shared/money.ts`).
   - Unclear emails go to one light AI call per batch.
