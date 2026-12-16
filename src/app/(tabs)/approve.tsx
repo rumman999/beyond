@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Banner } from '@/components/Banner';
 import { NavLink } from '@/components/NavLink';
 import { Screen } from '@/components/Screen';
-import { callFunction, emailTime, restingMessage, type PendingAction, type TriageRow } from '@/lib/api';
+import { EventCard } from '@/components/EventCard';
+import { callFunction, emailTime, isEventAction, restingMessage, type PendingAction, type TriageRow } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
 type ScanResult = { candidates: number; needs_reply_without_draft: number; drafted: number; ai_resting_until: string | null; busy?: boolean };
@@ -35,7 +36,9 @@ export default function Approve() {
         .in('action_id', list.map((a) => a.id));
       const byAction = new Map((info ?? []).map((i) => [i.action_id as string, i]));
       for (const a of list) a.email = byAction.get(a.id);
+      // Calendar cards first (you asked for them), then emails: important first, newest first.
       list.sort((x, y) =>
+        Number(isEventAction(y.type)) - Number(isEventAction(x.type)) ||
         (x.email?.priority ?? 2) - (y.email?.priority ?? 2) ||
         (y.email?.received_at ?? y.created_at).localeCompare(x.email?.received_at ?? x.created_at));
     }
@@ -67,7 +70,7 @@ export default function Approve() {
     const r = await callFunction<{ status: string }>('actions-decide', { action_id: a.id, decision });
     setBusy(null);
     if (r.error) setNotice({ tone: 'warn', text: `Not done: ${r.error}` });
-    else setNotice({ tone: 'ok', text: decision === 'approve' ? `Sent to ${a.payload.toName}.` : 'Skipped.' });
+    else setNotice({ tone: 'ok', text: decision === 'skip' ? 'Skipped.' : isEventAction(a.type) ? 'Saved to your calendar.' : `Sent to ${a.payload.toName}.` });
     await load();
   };
 
@@ -114,7 +117,9 @@ export default function Approve() {
         ) : pending.length === 0 ? (
           <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-ink-soft">No drafts waiting.</p>
         ) : (
-          pending.map((a) => (
+          pending.map((a) => isEventAction(a.type) ? (
+            <EventCard key={a.id} action={a} busy={busy === a.id} onDecide={(d) => decide(a, d)} />
+          ) : (
             <article key={a.id} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
               <div className="flex min-w-0 flex-col gap-1">
                 <div className="flex items-center gap-2">

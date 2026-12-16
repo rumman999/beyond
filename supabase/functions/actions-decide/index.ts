@@ -1,7 +1,9 @@
-// The ONLY place that sends anything. Runs when the user taps Approve (optionally with edits) or Skip.
+// The ONLY place that sends or changes anything. Runs when the user taps Approve (optionally with edits) or Skip.
 import { admin, HttpError, requireAllowedUser } from '../_shared/admin.ts';
 import { getAccessToken } from '../_shared/google/client.ts';
 import { sendReply } from '../_shared/google/gmail.ts';
+import { insertEvent, moveEvent } from '../_shared/google/calendar.ts';
+import type { CreatePayload, MovePayload } from '../_shared/command.ts';
 import { handle } from '../_shared/handler.ts';
 
 type EmailPayload = {
@@ -24,6 +26,7 @@ Deno.serve(handle(async (req) => {
     return { status: 'skipped' };
   }
 
+  if (action.type === 'event_create' || action.type === 'event_move') return await approveEvent(action, user.id, now);
   if (action.type !== 'email_reply' && action.type !== 'email_nudge') {
     throw new HttpError(400, `Approving ${action.type} is not supported yet`);
   }
@@ -54,3 +57,29 @@ Deno.serve(handle(async (req) => {
     throw e;
   }
 }));
+
+type ActionRow = { id: string; type: string; payload: unknown };
+
+/** Adds or moves a calendar event. Claimed first, like emails, so a double tap can't apply it twice. */
+async function approveEvent(action: ActionRow, userId: string, now: string) {
+  const { data: claimed } = await admin.from('actions').update({ status: 'sent', decided_at: now })
+    .eq('id', action.id).eq('status', 'pending').select('id');
+  if (!claimed?.length) throw new HttpError(409, 'Already decided');
+  try {
+    const token = await getAccessToken(userId);
+    if (action.type === 'event_create') {
+      const p = action.payload as CreatePayload;
+      const ev = await insertEvent(token, {
+        summary: p.summary, times: { start: p.start, end: p.end, allDay: p.allDay }, tz: p.tz,
+        location: p.location, attendees: p.attendees,
+      });
+      return { status: 'sent', event_link: ev.htmlLink ?? null };
+    }
+    const p = action.payload as MovePayload;
+    const ev = await moveEvent(token, p.eventId, { start: p.start, end: p.end, allDay: p.allDay }, p.tz, p.guests > 0);
+    return { status: 'sent', event_link: ev.htmlLink ?? null };
+  } catch (e) {
+    await admin.from('actions').update({ status: 'failed', error: (e as Error).message.slice(0, 500) }).eq('id', action.id);
+    throw e;
+  }
+}

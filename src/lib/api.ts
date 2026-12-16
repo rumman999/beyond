@@ -4,8 +4,9 @@ import { supabase } from './supabase';
 export type ApiResult<T> = { data: T | null; error: string | null; aiRestingUntil: string | null };
 
 /** Calls an Edge Function and normalises errors, including "AI is resting until …". */
-export async function callFunction<T>(name: string, body: Record<string, unknown> = {}): Promise<ApiResult<T>> {
-  const { data, error } = await supabase.functions.invoke<T>(name, { body });
+export async function callFunction<T>(name: string, body: Record<string, unknown> | Blob = {}): Promise<ApiResult<T>> {
+  const headers = body instanceof Blob ? { 'Content-Type': body.type || 'application/octet-stream' } : undefined;
+  const { data, error } = await supabase.functions.invoke<T>(name, { body, headers });
   if (!error) return { data: data ?? null, error: null, aiRestingUntil: null };
   const ctx = (error as { context?: Response }).context;
   if (ctx && ctx.status === 503) {
@@ -34,11 +35,21 @@ export type EmailPayload = {
   body: string;
 };
 
+/** Calendar proposals. Times are the user's wall clock: "2026-12-18T16:00", or "2026-12-18" all-day. */
+export type EventCreatePayload = {
+  summary: string; start: string; end: string; allDay: boolean; tz: string; location?: string; attendees: string[]; command?: string;
+};
+export type EventMovePayload = {
+  eventId: string; summary: string; start: string; end: string; allDay: boolean; tz: string;
+  from: { start: string; end: string }; guests: number; command?: string;
+};
+
 export type PendingAction = {
   id: string;
   type: string;
   title: string;
-  payload: EmailPayload;
+  /** EmailPayload for email_reply / email_nudge; event payloads for event_create / event_move. */
+  payload: EmailPayload & Partial<EventCreatePayload> & Partial<EventMovePayload>;
   model: string | null;
   origin: string;
   created_at: string;
@@ -78,3 +89,23 @@ export function timeAgo(iso: string): string {
   if (h < 24) return `${h} h ago`;
   return `${Math.round(h / 24)} d ago`;
 }
+
+/**
+ * "Thu 18 Dec, 4:00 – 5:00 PM" from wall-clock strings (no timezone maths: they are already local).
+ * All-day: "Sat 20 Dec" or "Sat 20 – Mon 22 Dec" (end is exclusive, as in Google Calendar).
+ */
+export function formatWhen(start: string, end: string, allDay: boolean): string {
+  const asUtc = (s: string) => new Date(s.length === 10 ? `${s}T00:00:00Z` : `${s}:00Z`);
+  const day = (d: Date) => d.toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+  const time = (d: Date) => d.toLocaleTimeString('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' });
+  const s = asUtc(start);
+  const e = asUtc(end);
+  if (allDay) {
+    const last = new Date(e.getTime() - 86_400_000);
+    return last.getTime() > s.getTime() ? `${day(s)} – ${day(last)}` : day(s);
+  }
+  if (start.slice(0, 10) === end.slice(0, 10)) return `${day(s)}, ${time(s)} – ${time(e)}`;
+  return `${day(s)}, ${time(s)} – ${day(e)}, ${time(e)}`;
+}
+
+export const isEventAction = (type: string) => type === 'event_create' || type === 'event_move';
