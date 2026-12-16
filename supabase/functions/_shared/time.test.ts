@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localDate, localDayStart, mondayOf } from './time';
+import { localDate, localDayStart, mondayOf, sundayOf } from './time';
 
 describe('local day', () => {
   it('Dhaka (UTC+6): 01:30 local is still the new day', () => {
@@ -19,5 +19,12 @@ describe('mondayOf', () => {
     expect(mondayOf('2026-12-17')).toBe('2026-12-14'); // Thursday
     expect(mondayOf('2026-12-14')).toBe('2026-12-14'); // Monday
     expect(mondayOf('2026-12-20')).toBe('2026-12-14'); // Sunday
+  });
+});
+
+describe('sundayOf', () => {
+  it('finds the Sunday on or before', () => {
+    expect(sundayOf('2026-12-20')).toBe('2026-12-20'); // Sunday
+    expect(sundayOf('2026-12-17')).toBe('2026-12-13'); // Thursday
   });
 });

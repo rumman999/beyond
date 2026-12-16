@@ -208,7 +208,7 @@ export default function MoneyScreen() {
             ))}
           </ul>
         ) : null}
-        <p className="text-xs text-ink-soft">Totals are per currency, without conversion. Hide anything that isn't a real payment.</p>
+        <p className="text-xs text-ink-soft">Totals are per currency, without conversion. Hide anything that isn’t a real payment.</p>
       </section>
     </Screen>
   );

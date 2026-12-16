@@ -6,7 +6,7 @@ import { ai } from './ai/index.ts';
 import { getLanguage } from './drafts.ts';
 import { listWindow } from './google/calendar.ts';
 import { sendPush } from './push.ts';
-import { addDays, localDate, mondayOf } from './time.ts';
+import { addDays, localDate, sundayOf } from './time.ts';
 
 const PLATFORM_NAMES: Record<string, string> = { linkedin: 'LinkedIn', x: 'X (Twitter)', facebook: 'Facebook', instagram: 'Instagram' };
 const LANG_RULE = { en: 'Write in English.', bn: 'Write in Bangla (বাংলা).', both: 'Write in English.' } as const;
@@ -26,7 +26,7 @@ export async function makeIdeas(user: User, token: string, notify: boolean) {
   const p = await prefs(user.id);
   const lang = await getLanguage(user.id);
   const today = localDate(p.tz);
-  const week = mondayOf(today);
+  const week = sundayOf(today); // ideas arrive Sunday 08:00 for the week ahead
   const since = addDays(today, -7);
 
   const { count: madeToday } = await admin.from('content_ideas').select('id', { count: 'exact', head: true })

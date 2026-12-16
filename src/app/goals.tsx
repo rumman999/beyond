@@ -128,7 +128,7 @@ export default function Goals() {
             </button>
           </div>
           <p className="text-xs text-ink-soft">
-            Log in plain words on the Track tab: "walked 30 min, read 20 pages". The goal's name and unit are what Beyond listens for.
+            Log in plain words on the Track tab: “walked 30 min, read 20 pages”. The goal’s name and unit are what Beyond listens for.
           </p>
         </>
       )}

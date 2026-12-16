@@ -290,7 +290,7 @@ function WeekView({ report, footer }: { report: Saved<WeeklyReport>; footer: Rea
       ) : null}
       {r.next.length ? (
         <section className="flex flex-col gap-2">
-          <h2 className={H2}>What's next</h2>
+          <h2 className={H2}>What’s next</h2>
           <ul className="flex list-disc flex-col gap-1 pl-5 text-sm leading-6 text-ink">{r.next.map((w) => <li key={w}>{w}</li>)}</ul>
         </section>
       ) : null}

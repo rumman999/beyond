@@ -1,6 +1,8 @@
 import { ChevronRight, Inbox, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { CommandBar } from '@/components/CommandBar';
+import { GoogleBanner } from '@/components/GoogleBanner';
+import { InstallCard } from '@/components/InstallCard';
 import { NavLink } from '@/components/NavLink';
 import { Screen } from '@/components/Screen';
 import { meetingTime, todayLocal, type DailyBrief, type MeetingPrep } from '@/lib/api';
@@ -38,6 +40,7 @@ export default function Home() {
 
   return (
     <Screen title={greeting()}>
+      <GoogleBanner />
       <CommandBar onChanged={loadCount} />
 
       {waiting ? (
@@ -86,6 +89,7 @@ export default function Home() {
           {brief?.summary ?? (brief ? 'Today\'s meetings, emails and news are ready.' : 'Arrives every morning at 7:00 AM: meetings, emails to answer and news in your field.')}
         </span>
       </NavLink>
+      <InstallCard />
     </Screen>
   );
 }

@@ -149,7 +149,7 @@ export default function Socials() {
           <p className="text-sm text-ink-soft">Loading…</p>
         ) : ideas.length === 0 ? (
           <Card>
-            <p className="text-sm text-ink">3 ideas arrive every Monday at 8:00 AM, based on your week.</p>
+            <p className="text-sm text-ink">3 ideas arrive every Sunday at 8:00 AM, based on your week.</p>
             <button type="button" onClick={newIdeas} disabled={busy !== null} className="mt-3 h-11 w-full rounded-xl bg-coral text-sm font-semibold text-white hover:bg-coral-press disabled:opacity-60">
               {busy === 'ideas' ? 'Thinking… (about 10 s)' : 'Get ideas now'}
             </button>

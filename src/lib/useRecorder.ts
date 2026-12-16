@@ -17,7 +17,9 @@ export function useRecorder(onClip: (clip: Blob) => void) {
   const rec = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const handler = useRef(onClip);
-  handler.current = onClip;
+  useEffect(() => {
+    handler.current = onClip;
+  }, [onClip]);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const cleanup = () => {

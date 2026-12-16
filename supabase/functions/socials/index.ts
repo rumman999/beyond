@@ -1,4 +1,4 @@
-// Socials: weekly content ideas (Monday 08:00 timer, or "New ideas") and comment-reply drafts.
+// Socials: weekly content ideas (Sunday 08:00 timer, or "New ideas") and comment-reply drafts.
 // Nothing is ever posted: he copies what he wants.
 import { allowedUser, HttpError, isCronRequest, requireAllowedUser } from '../_shared/admin.ts';
 import { getAccessToken } from '../_shared/google/client.ts';

@@ -1,6 +1,7 @@
 import { ChevronLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { NavLink } from './NavLink';
+import { OfflineBanner } from './OfflineBanner';
 
 type Props = {
   title: string;
@@ -34,6 +35,7 @@ export function Screen({ title, subtitle, back, action, children }: Props) {
           </div>
           {action}
         </header>
+        <OfflineBanner />
         {children}
       </main>
     </div>

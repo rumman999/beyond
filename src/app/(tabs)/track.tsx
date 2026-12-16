@@ -206,7 +206,7 @@ export default function Track() {
 
           {entries.length ? (
             <section className="flex flex-col gap-2">
-              <h2 className={H2}>This week's log</h2>
+              <h2 className={H2}>This week’s log</h2>
               <ul className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-surface">
                 {entries.slice(0, 30).map((e) => {
                   const g = nameOf(e.goal_id);

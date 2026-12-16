@@ -34,7 +34,7 @@ export function AiBudgetCard() {
     return (
       <Card>
         <h2 className="text-base font-semibold text-ink">AI today</h2>
-        <p className="mt-1 text-sm text-ink-soft">Couldn't load the AI budget.</p>
+        <p className="mt-1 text-sm text-ink-soft">Couldn’t load the AI budget.</p>
       </Card>
     );
   }

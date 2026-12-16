@@ -55,3 +55,8 @@ export function mondayOf(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
   return addDays(date, -((d.getUTCDay() + 6) % 7));
 }
+
+/** Sunday on or before a local date: the start of a Bangladesh work week (Sunday to Thursday). */
+export function sundayOf(date: string): string {
+  return addDays(date, -new Date(`${date}T00:00:00Z`).getUTCDay());
+}

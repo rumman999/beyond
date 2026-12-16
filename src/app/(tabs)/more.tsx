@@ -1,5 +1,5 @@
 import { NavLink } from '@/components/NavLink';
-import { ChevronRight, Megaphone, Settings as SettingsIcon } from 'lucide-react';
+import { ChevronRight, Megaphone, Settings as SettingsIcon, Smartphone } from 'lucide-react';
 import { Screen } from '@/components/Screen';
 
 export default function More() {
@@ -22,6 +22,14 @@ export default function More() {
       >
         <SettingsIcon size={20} aria-hidden />
         <span className="flex-1 text-base font-medium">Settings</span>
+        <ChevronRight size={18} aria-hidden />
+      </NavLink>
+      <NavLink
+        href="/install"
+        className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 text-ink"
+      >
+        <Smartphone size={20} aria-hidden />
+        <span className="flex-1 text-base font-medium">Install on your phone</span>
         <ChevronRight size={18} aria-hidden />
       </NavLink>
     </Screen>

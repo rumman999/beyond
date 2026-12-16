@@ -38,6 +38,7 @@ export default function Draft() {
 
   useEffect(() => {
     if (id) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the id changes
   }, [id]);
 
   const decide = async (decision: 'approve' | 'skip') => {
