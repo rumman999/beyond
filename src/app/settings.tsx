@@ -68,8 +68,8 @@ export default function Settings() {
             return (
               <li key={k} className="flex items-center justify-between text-sm">
                 <span className="capitalize text-ink">{k === 'gmail' ? 'Gmail' : k}</span>
-                <span className={ok ? 'font-medium text-ok' : 'text-ink-soft'} title={ok ? undefined : v}>
-                  {check === null && !checkError ? 'Checking…' : ok ? 'Connected' : 'Not connected'}
+                <span className={ok ? 'font-medium text-ok' : 'text-ink-soft'}>
+                  {check === null && !checkError ? 'Checking…' : ok ? 'Connected' : reasonLabel(v)}
                 </span>
               </li>
             );
@@ -130,4 +130,17 @@ export default function Settings() {
       </button>
     </Screen>
   );
+}
+
+function reasonLabel(reason?: string): string {
+  switch (reason) {
+    case 'api_disabled':
+      return 'API not enabled in Google Cloud';
+    case 'missing_permission':
+      return 'Permission not granted. Reconnect';
+    case 'reconnect':
+      return 'Reconnect needed';
+    default:
+      return 'Not connected';
+  }
 }
