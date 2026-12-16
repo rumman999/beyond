@@ -1,7 +1,7 @@
 // Gmail REST calls (Deno). Parsing/building lives in mail-utils.ts so it can be unit-tested.
 import { gfetch } from './client.ts';
 import {
-  buildReplyRaw, clampTokens, followupCandidate, header, isReplyCandidate, messageText, parseAddress, parseAddressList,
+  base64UrlToBytes, buildReplyRaw, clampTokens, followupCandidate, header, isReplyCandidate, messageText, parseAddress, parseAddressList,
   stripQuotedAndSignature, theyReplied, type FollowupCandidate, type GmailMessage,
 } from './mail-utils.ts';
 
@@ -163,4 +163,33 @@ export async function lastContact(token: string, email: string, myEmail: string)
     last_dir: parseAddress(header(latest, 'From')).email === myEmail.toLowerCase() ? 'to' : 'from',
     snippets: msgs.map((m) => `${header(m, 'Subject')}: ${(m.snippet ?? '').slice(0, 200)}`),
   };
+}
+
+// ---- receipts ----
+
+/** Message ids that may be receipts, newest first. */
+export async function listReceiptIds(token: string, days: number, max = 100): Promise<string[]> {
+  const q = encodeURIComponent(
+    `(category:purchases OR subject:(receipt OR invoice OR "order confirmation" OR "payment confirmation" OR "payment received" `
+    + `OR "your order" OR bill OR subscription OR renewal OR "your payment" OR transaction)) newer_than:${days}d -in:spam -in:trash -in:drafts -in:sent`,
+  );
+  const ids: string[] = [];
+  let page: string | undefined;
+  do {
+    const r = await gfetch<{ messages?: { id: string }[]; nextPageToken?: string }>(
+      token, `${API}/messages?q=${q}&maxResults=100${page ? `&pageToken=${page}` : ''}`,
+    );
+    ids.push(...(r.messages ?? []).map((m) => m.id));
+    page = r.nextPageToken;
+  } while (page && ids.length < max);
+  return ids.slice(0, max);
+}
+
+export async function getMessage(token: string, id: string): Promise<GmailMessage> {
+  return gfetch<GmailMessage>(token, `${API}/messages/${id}?format=full`);
+}
+
+export async function getAttachment(token: string, messageId: string, attachmentId: string): Promise<Uint8Array> {
+  const r = await gfetch<{ data: string }>(token, `${API}/messages/${messageId}/attachments/${attachmentId}`);
+  return base64UrlToBytes(r.data);
 }

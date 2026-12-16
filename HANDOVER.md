@@ -73,3 +73,14 @@ Google connections, drafts and logs from development are **not** carried over.
 
 ## Dev on a phone over wifi (optional)
 - The CORS rules allow `http://<private-ip>:8081` (the Expo dev server) so a phone on the same wifi can test. Sign-in from it needs `http://<ip>:8081/**` in Supabase → Authentication → URL Configuration → Redirect URLs. Remove both at handover if not needed (`supabase/functions/_shared/cors.ts`).
+
+## Money
+- **The `money` function** runs at 9:00 AM from the hourly timer. On the first run it looks back 90 days, and it runs every hour until that look-back is done.
+- **What it does:** files receipts to Drive under `Beyond/Receipts/YYYY-MM`. A PDF attachment is uploaded as is; otherwise the email is saved as a Google Doc.
+- **How it reads them:**
+  - Amounts and currencies are read by rules (`_shared/money.ts`).
+  - Unclear emails go to one light AI call per batch.
+  - Failed, declined or refunded payments are never counted.
+- **Renewals:** found by rules (two similar payments about a month or a year apart, or "renews on…" in the email). The alert goes out 3 days before. He can dismiss a renewal or add one by hand on the Money screen.
+- **Drive permission:** `drive.file` only, so Beyond sees just the folders and files it created.
+- **To read everything again:** set `settings.receipts_backfill_done = false`. Already-filed emails are skipped by `receipts.message_id`.

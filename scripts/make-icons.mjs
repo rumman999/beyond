@@ -10,8 +10,9 @@ const out = [
   ['public/icons/apple-touch-icon.png', 180],
   ['assets/favicon.png', 48],
   ['assets/icon.png', 1024],
+  ['public/icons/badge-96.png', 96, 'assets/brand/badge.svg'],
 ];
-for (const [file, size] of out) {
-  await sharp(src, { density: 384 }).resize(size, size).png().toFile(file);
+for (const [file, size, from = src] of out) {
+  await sharp(from, { density: 384 }).resize(size, size).png().toFile(file);
   console.log('wrote', file);
 }

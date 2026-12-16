@@ -1,0 +1,14 @@
+// Money: files new receipts to Drive, updates subscriptions and sends renewal alerts.
+// Runs at 09:00 from the hourly timer (every hour while the first 90-day look-back is going),
+// or from "Check receipts now" in the app.
+import { allowedUser, isCronRequest, requireAllowedUser } from '../_shared/admin.ts';
+import { getAccessToken } from '../_shared/google/client.ts';
+import { handle } from '../_shared/handler.ts';
+import { runMoney } from '../_shared/receipts.ts';
+
+Deno.serve(handle(async (req) => {
+  const user = isCronRequest(req) ? await allowedUser() : await requireAllowedUser(req);
+  if (!user) return { skipped: 'no connected user' };
+  const token = await getAccessToken(user.id);
+  return await runMoney(user, token);
+}));

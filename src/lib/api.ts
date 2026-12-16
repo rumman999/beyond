@@ -159,6 +159,7 @@ export type DailyBrief = {
   emails: { drafts_ready: number; nudges_ready: number; needs_reply: number; top: { from: string; subject: string }[] };
   news: { topic: string; items: { title: string; source: string; link: string; takeaway: string | null }[] }[];
   topics_missing: boolean;
+  renewals?: { vendor: string; amount: number | null; currency: string | null; due: string }[];
 };
 export type WeeklyReport = {
   summary: string | null;
@@ -170,6 +171,7 @@ export type WeeklyReport = {
   next: string[];
   upcoming: { title: string; start: string; outside: boolean }[];
   goals?: { name: string; unit: string; done: number; target: number }[];
+  spent?: { currency: string; total: number }[];
 };
 
 /** The phone's local date as "YYYY-MM-DD" (the brief is stored per local day). */
@@ -182,3 +184,40 @@ export function todayLocal(): string {
 export function clockTime(iso: string, allDay = false): string {
   return allDay ? 'All day' : new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
+
+// ---- money ----
+
+export type Receipt = {
+  message_id: string; status: string; vendor: string | null; amount: number | null; currency: string | null;
+  paid_on: string | null; subject: string | null; drive_link: string | null; renews_on: string | null;
+};
+export type Subscription = {
+  id: string; vendor: string; vendor_key: string; amount: number | null; currency: string | null;
+  cadence: 'monthly' | 'yearly' | 'other'; last_paid: string | null; next_due: string | null; source: string; status: string;
+};
+
+const SYMBOLS: Record<string, string> = { BDT: '৳', USD: '$', EUR: '€', GBP: '£', INR: '₹' };
+
+/** "৳1,100" / "$15.49" */
+export function money(amount: number | null, currency: string | null): string {
+  if (amount === null || amount === undefined) return '—';
+  const n = Number(amount).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  return currency ? `${SYMBOLS[currency] ?? `${currency} `}${n}` : n;
+}
+
+/** Totals per currency (no conversion: rates would need a paid or unreliable source). */
+export function totals(rows: { amount: number | null; currency: string | null }[]): { currency: string; total: number }[] {
+  const by = new Map<string, number>();
+  for (const r of rows) if (r.amount !== null && r.currency) by.set(r.currency, (by.get(r.currency) ?? 0) + Number(r.amount));
+  return [...by].map(([currency, total]) => ({ currency, total })).sort((a, b) => b.total - a.total);
+}
+
+/** "in 3 days", "tomorrow", "today" for a local date. */
+export function inDays(date: string): string {
+  const n = Math.round((Date.parse(`${date}T00:00:00`) - Date.parse(`${todayLocal()}T00:00:00`)) / 86_400_000);
+  if (n < 0) return `${-n} days ago`;
+  return n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
+}
+
+export const shortDate = (date: string) =>
+  new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

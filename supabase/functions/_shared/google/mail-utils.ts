@@ -48,6 +48,12 @@ export function base64UrlEncode(text: string): string {
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+export function base64UrlToBytes(data: string): Uint8Array {
+  const b64 = data.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
 function base64Encode(text: string): string {
   const bytes = new TextEncoder().encode(text);
   let bin = '';
@@ -91,6 +97,37 @@ export function messageText(msg: GmailMessage): string {
   if (html?.body?.data) return htmlToText(base64UrlDecode(html.body.data));
   if (msg.payload?.body?.data) return base64UrlDecode(msg.payload.body.data);
   return msg.snippet ?? '';
+}
+
+/** PDF attachments of a message (filename + Gmail attachment id + size). */
+export function pdfAttachments(msg: GmailMessage): { filename: string; attachmentId: string; size: number }[] {
+  const out: { filename: string; attachmentId: string; size: number }[] = [];
+  const walk = (p?: GmailPart) => {
+    if (!p) return;
+    const isPdf = p.mimeType === 'application/pdf' || /\.pdf$/i.test(p.filename ?? '');
+    if (isPdf && p.body?.attachmentId) out.push({ filename: p.filename || 'receipt.pdf', attachmentId: p.body.attachmentId, size: p.body.size ?? 0 });
+    for (const c of p.parts ?? []) walk(c);
+  };
+  walk(msg.payload);
+  return out;
+}
+
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** The email as a self-contained HTML page (scripts removed), for saving to Drive as a Google Doc. */
+export function messageHtml(msg: GmailMessage): string {
+  const html = findPart(msg.payload, 'text/html');
+  const body = html?.body?.data
+    ? base64UrlDecode(html.body.data).replace(/<(script|iframe|object|embed)[\s\S]*?<\/\1>/gi, '').replace(/\son\w+="[^"]*"/gi, '')
+    : `<pre style="white-space:pre-wrap;font-family:sans-serif">${escapeHtml(messageText(msg))}</pre>`;
+  const meta = ['From', 'Date', 'Subject'].map((h) => `<b>${h}:</b> ${escapeHtml(header(msg, h))}`).join('<br>');
+  return `<html><head><meta charset="utf-8"></head><body><p style="color:#555">${meta}</p><hr>${body}</body></html>`;
+}
+
+/** Text of the HTML part only (some receipts put the prices only there). */
+export function htmlPartText(msg: GmailMessage): string {
+  const html = findPart(msg.payload, 'text/html');
+  return html?.body?.data ? htmlToText(base64UrlDecode(html.body.data)) : '';
 }
 
 /** Removes quoted history ("On … wrote:", "> lines") and common signatures. */

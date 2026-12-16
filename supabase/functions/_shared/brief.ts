@@ -10,7 +10,7 @@ import { needsPrep } from './meetings.ts';
 import { weekStart } from './logbook.ts';
 import { fetchNews } from './news.ts';
 import { sendPush } from './push.ts';
-import { localDate, localDayStart, toLocal } from './time.ts';
+import { addDays, localDate, localDayStart, toLocal } from './time.ts';
 
 const MAX_TOPICS = 3;
 const NEWS_PER_TOPIC = 4;
@@ -25,6 +25,7 @@ export type DailyBrief = {
   emails: { drafts_ready: number; nudges_ready: number; needs_reply: number; top: { from: string; subject: string }[] };
   news: { topic: string; items: { title: string; source: string; link: string; takeaway: string | null }[] }[];
   topics_missing: boolean;
+  renewals?: { vendor: string; amount: number | null; currency: string | null; due: string }[];
 };
 
 export type WeeklyReport = {
@@ -38,6 +39,8 @@ export type WeeklyReport = {
   upcoming: { title: string; start: string; outside: boolean }[];
   /** Logbook progress for the week (Saturday to Friday). */
   goals?: { name: string; unit: string; done: number; target: number }[];
+  /** Receipts this week, per currency. */
+  spent?: { currency: string; total: number }[];
 };
 
 async function userSettings(userId: string) {
@@ -68,13 +71,16 @@ export async function makeDailyBrief(user: User, token: string, notify: boolean)
   const lang = await getLanguage(user.id);
   const dayStart = localDayStart(tz, now);
 
-  const [events, pending, triage, news] = await Promise.all([
+  const today = localDate(tz, now);
+  const [events, pending, triage, news, subs] = await Promise.all([
     listWindow(token, dayStart, new Date(dayStart.getTime() + DAY)),
     admin.from('actions').select('type').eq('user_id', user.id).eq('status', 'pending'),
     admin.from('email_triage').select('from_name, subject, priority, received_at, action_id')
       .eq('user_id', user.id).eq('needs_reply', true).in('status', ['open', 'drafted'])
       .order('priority', { ascending: true }).order('received_at', { ascending: false }).limit(20),
     Promise.all(topics.map(async (t) => ({ topic: t, items: await fetchNews(t, NEWS_PER_TOPIC) }))),
+    admin.from('subscriptions').select('vendor, amount, currency, next_due').eq('user_id', user.id).eq('status', 'active')
+      .gte('next_due', today).lte('next_due', addDays(today, 3)).order('next_due'),
   ]);
 
   const meetings = events.map((e) => toMeeting(e, user.email!));
@@ -91,6 +97,7 @@ export async function makeDailyBrief(user: User, token: string, notify: boolean)
     },
     news: news.map((n) => ({ topic: n.topic, items: n.items.map((i) => ({ title: i.title, source: i.source, link: i.link, takeaway: null })) })),
     topics_missing: topics.length === 0,
+    renewals: (subs.data ?? []).map((r) => ({ vendor: r.vendor as string, amount: r.amount === null ? null : Number(r.amount), currency: r.currency as string | null, due: r.next_due as string })),
   };
 
   // One AI call for the summary and the news takeaways.
@@ -117,6 +124,7 @@ export async function makeDailyBrief(user: User, token: string, notify: boolean)
           : ['- none']),
         `Emails: ${brief.emails.drafts_ready} reply drafts ready, ${brief.emails.needs_reply} more need a reply, ${brief.emails.nudges_ready} follow-ups ready.`,
         ...brief.emails.top.map((e) => `- from ${e.from}: ${e.subject}`),
+        ...(brief.renewals!.length ? ['Renewing in the next 3 days:', ...brief.renewals!.map((r) => `- ${r.vendor} on ${r.due}${r.amount ? ` (${r.amount} ${r.currency})` : ''}`)] : []),
         ...(ids.length ? ['News:', ...ids.map((x) => `${x.id} [${brief.news[x.t].topic}] ${brief.news[x.t].items[x.i].title}`)] : []),
       ].join('\n'),
       parse: (v) => {
@@ -157,7 +165,7 @@ export async function makeWeeklyReport(user: User, token: string, notify: boolea
   const weekAgo = new Date(now.getTime() - 7 * DAY);
 
   const since = weekStart(localDate(tz, now));
-  const [past, ahead, decided, answered, waiting, goalRows, logRows] = await Promise.all([
+  const [past, ahead, decided, answered, waiting, goalRows, logRows, spentRows] = await Promise.all([
     listWindow(token, weekAgo, now),
     listWindow(token, now, new Date(now.getTime() + 7 * DAY)),
     admin.from('actions').select('type, title').eq('user_id', user.id).eq('status', 'sent').gte('decided_at', weekAgo.toISOString()),
@@ -165,7 +173,12 @@ export async function makeWeeklyReport(user: User, token: string, notify: boolea
     admin.from('actions').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'pending'),
     admin.from('goals').select('id, name, unit, target').eq('user_id', user.id).eq('active', true).order('position'),
     admin.from('log_entries').select('goal_id, amount').eq('user_id', user.id).gte('logged_on', since),
+    admin.from('receipts').select('amount, currency').eq('user_id', user.id).in('status', ['filed', 'recorded'])
+      .not('amount', 'is', null).gte('paid_on', since),
   ]);
+  const spentBy = new Map<string, number>();
+  for (const r of spentRows.data ?? []) spentBy.set(r.currency as string, (spentBy.get(r.currency as string) ?? 0) + Number(r.amount));
+  const spent = [...spentBy].map(([currency, total]) => ({ currency, total: Math.round(total * 100) / 100 }));
   const goals = (goalRows.data ?? []).map((g) => ({
     name: g.name as string, unit: g.unit as string, target: Number(g.target),
     done: (logRows.data ?? []).filter((l) => l.goal_id === g.id).reduce((a, l) => a + Number(l.amount), 0),
@@ -188,6 +201,7 @@ export async function makeWeeklyReport(user: User, token: string, notify: boolea
     wins: [],
     next: [],
     goals,
+    spent,
     upcoming: nextMeetings.slice(0, 8).map((e) => ({ title: (e.summary || '(no title)').slice(0, 200), start: e.start.dateTime!, outside: needsPrep(e, user.email!) })),
   };
 
@@ -211,6 +225,7 @@ export async function makeWeeklyReport(user: User, token: string, notify: boolea
         `- ${report.numbers.meetings} meetings, ${report.numbers.outside_meetings} of them with people from outside`,
         `- ${report.numbers.followups_answered} people answered after a follow-up; ${report.numbers.waiting_now} items wait for approval now`,
         ...(goals.length ? ['Weekly goals (done / target):', ...goals.map((g) => `- ${g.name}: ${g.done} / ${g.target} ${g.unit}`)] : []),
+        ...(spent.length ? [`Spent this week (from receipts): ${spent.map((x) => `${x.total} ${x.currency}`).join(', ')}`] : []),
         'Sent this week:', ...(sent.length ? sent.slice(0, 25).map((a) => `- ${a.title}`) : ['- nothing']),
         'Meetings this week:', ...(pastMeetings.length ? pastMeetings.slice(0, 20).map((e) => `- ${e.summary ?? '(no title)'}`) : ['- none']),
         'Meetings next week:', ...(nextMeetings.length ? nextMeetings.slice(0, 15).map((e) => `- ${toLocal(e.start, tz)} ${e.summary ?? '(no title)'}`) : ['- none']),

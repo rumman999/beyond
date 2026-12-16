@@ -1,9 +1,9 @@
-import { ArrowUp, Mic, Pencil, Square, X } from 'lucide-react';
+import { ArrowUp, ChevronRight, Mic, Pencil, Square, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Banner } from '@/components/Banner';
 import { NavLink } from '@/components/NavLink';
 import { Card, Screen } from '@/components/Screen';
-import { callFunction, restingMessage, todayLocal, warmFunctions } from '@/lib/api';
+import { callFunction, inDays, money, restingMessage, todayLocal, totals, warmFunctions, type Subscription } from '@/lib/api';
 import { DEFAULT_GOALS, fmtAmount, nudge, thisWeek, type Entry, type Goal } from '@/lib/logbook';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
@@ -15,6 +15,8 @@ export default function Track() {
   const { session } = useAuth();
   const [goals, setGoals] = useState<Goal[] | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [spent, setSpent] = useState<{ currency: string; total: number }[]>([]);
+  const [nextRenewal, setNextRenewal] = useState<Subscription | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'warn' | 'info'; text: string; undo?: string[] } | null>(null);
@@ -26,6 +28,13 @@ export default function Track() {
       supabase.from('log_entries').select('id, goal_id, amount, logged_on, note, created_at')
         .gte('logged_on', week.start).lte('logged_on', week.end).order('created_at', { ascending: false }),
     ]);
+    const monthStart = `${todayLocal().slice(0, 7)}-01`;
+    const [{ data: r }, { data: s }] = await Promise.all([
+      supabase.from('receipts').select('amount, currency').in('status', ['filed', 'recorded']).gte('paid_on', monthStart),
+      supabase.from('subscriptions').select('*').eq('status', 'active').gte('next_due', todayLocal()).order('next_due').limit(1),
+    ]);
+    setSpent(totals((r ?? []) as { amount: number | null; currency: string | null }[]));
+    setNextRenewal(((s ?? [])[0] as Subscription) ?? null);
     setGoals((g ?? []) as Goal[]);
     setEntries(((e ?? []) as Entry[]).map((x) => ({ ...x, amount: Number(x.amount) })));
   }, [week.start, week.end]);
@@ -229,10 +238,20 @@ export default function Track() {
         </>
       )}
 
-      <Card>
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Money</p>
-        <p className="mt-1 text-sm text-ink-soft">Receipts, renewals and monthly spending arrive in the next phase.</p>
-      </Card>
+      <NavLink href="/money" className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-4">
+        <span className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-soft">
+          <span className="flex-1">Money · {new Date().toLocaleDateString('en-GB', { month: 'long' })}</span>
+          <ChevronRight size={16} aria-hidden />
+        </span>
+        <span className="text-2xl font-bold text-ink">
+          {spent.length ? spent.map((t) => money(t.total, t.currency)).join(' · ') : 'No receipts yet'}
+        </span>
+        <span className="text-sm text-ink-soft">
+          {nextRenewal?.next_due
+            ? `${nextRenewal.vendor} renews ${inDays(nextRenewal.next_due)} · ${money(nextRenewal.amount, nextRenewal.currency)}`
+            : 'Receipts from Gmail are filed to Drive every morning.'}
+        </span>
+      </NavLink>
     </Screen>
   );
 }

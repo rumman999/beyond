@@ -11,7 +11,7 @@ self.addEventListener('push', (event) => {
       body: note.body,
       tag: note.tag,
       icon: self.registration.scope + 'icons/icon-192.png',
-      badge: self.registration.scope + 'icons/icon-192.png',
+      badge: self.registration.scope + 'icons/badge-96.png', // white-on-transparent: Android draws only its shape
       data: { url: note.url },
     }),
   );

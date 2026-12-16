@@ -5,7 +5,7 @@ import { Banner } from '@/components/Banner';
 import { NavLink } from '@/components/NavLink';
 import { Card, Screen } from '@/components/Screen';
 import {
-  callFunction, clockTime, emailTime, restingMessage, todayLocal, warmFunctions,
+  callFunction, clockTime, emailTime, inDays, money, restingMessage, todayLocal, warmFunctions,
   type DailyBrief, type WeeklyReport,
 } from '@/lib/api';
 import { fmtAmount } from '@/lib/logbook';
@@ -187,6 +187,20 @@ function TodayView({ brief, prepped, footer }: { brief: Saved<DailyBrief>; prepp
         </NavLink>
       </section>
 
+      {b.renewals?.length ? (
+        <section className="flex flex-col gap-2">
+          <h2 className={H2}>Renewing soon</h2>
+          <NavLink href="/money" className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-4">
+            {b.renewals.map((r) => (
+              <span key={r.vendor + r.due} className="flex text-sm text-ink">
+                <span className="flex-1">{r.vendor} · {inDays(r.due)}</span>
+                <span className="font-semibold">{money(r.amount, r.currency)}</span>
+              </span>
+            ))}
+          </NavLink>
+        </section>
+      ) : null}
+
       <section className="flex flex-col gap-3">
         <h2 className={H2}>News</h2>
         {b.topics_missing ? (
@@ -263,7 +277,11 @@ function WeekView({ report, footer }: { report: Saved<WeeklyReport>; footer: Rea
           </ul>
         </section>
       ) : null}
-      <p className="-mt-2 text-xs text-ink-soft">Spending joins this report when Money is ready.</p>
+      {r.spent?.length ? (
+        <p className="-mt-2 text-sm text-ink">
+          Spent this week: <b>{r.spent.map((x) => money(x.total, x.currency)).join(' · ')}</b>
+        </p>
+      ) : null}
       {r.wins.length ? (
         <section className="flex flex-col gap-2">
           <h2 className={H2}>Wins</h2>

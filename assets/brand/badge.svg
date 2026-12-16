@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Notification badge (Android status bar): white silhouette on transparent; Android uses only the shape. -->
+  <path d="M120 300 A136 136 0 0 1 392 300 Z" fill="#fff"/>
+  <rect x="48" y="334" width="416" height="44" rx="22" fill="#fff"/>
+  <rect x="128" y="412" width="256" height="44" rx="22" fill="#fff"/>
+</svg>
