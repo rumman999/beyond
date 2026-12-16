@@ -24,6 +24,7 @@
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
+    "vitest": "^5.1.2",
     "workbox-cli": "^7.4.1"
   },
   "scripts": {
@@ -34,7 +35,8 @@
     "build:web": "expo export -p web && workbox generateSW workbox-config.cjs",
     "typecheck": "tsc --noEmit",
     "icons": "node scripts/make-icons.mjs",
-    "deploy:backend": "bash scripts/deploy-backend.sh"
+    "deploy:backend": "bash scripts/deploy-backend.sh",
+    "test": "vitest run"
   },
   "private": true
 }
