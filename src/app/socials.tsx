@@ -97,10 +97,10 @@ function Ideas({ onNotice }: { onNotice: (n: { tone: 'warn' | 'info'; text: stri
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('content_ideas').select('id, week_start, title, hook, outline, status').in('status', ['new', 'saved'])
-      .order('week_start', { ascending: false }).order('created_at').limit(12);
-    const rows = (data ?? []) as (Idea & { week_start: string })[];
-    // Only the latest week's fresh ideas, plus anything he saved.
-    const latest = rows.find((r) => r.status === 'new')?.week_start;
+      .order('created_at', { ascending: false }).limit(12);
+    const rows = ((data ?? []) as (Idea & { week_start: string })[]).reverse();
+    // Only the newest batch of fresh ideas, plus anything he saved.
+    const latest = rows.findLast((r) => r.status === 'new')?.week_start;
     setIdeas(rows.filter((r) => r.status === 'saved' || r.week_start === latest));
   }, []);
 
