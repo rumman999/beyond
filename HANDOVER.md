@@ -89,4 +89,5 @@ Google connections, drafts and logs from development are **not** carried over.
 - **`socials` function:** Sunday 8:00 AM gives 3 post ideas from his week. A "New ideas" button is allowed 3 rounds a day. Comment replies come as 3 drafts to copy.
 - **Never posts:** Beyond has no access to any social account. He copies the text and posts it himself.
 - **Privacy:** the prompts forbid naming people, companies, deals or amounts from private meetings and emails.
-- **His voice and platforms:** set on the Socials screen and stored in `settings.social_voice` and `settings.social_platforms`.
+- **About you** (Socials → About you, `/social-profile`): who he is, up to 5 topics, voice, things to avoid, platforms and up to 5 past posts. Stored in `settings.social_profile`, `social_voice` and `social_platforms`. Ask him to fill this in on day 1: with an empty profile the ideas are generic.
+- **How ideas are made:** 6 are drafted from the profile, his liked and passed ideas (with the reason he tapped), his week (meetings, sent-email subjects, logbook, wins, headlines), notable dates and platform formats. Any idea naming a meeting guest, their company or a private name is dropped in code. Then a light AI call keeps the best 3. Expect 3–4 Sundays of feedback before they clearly fit him.
