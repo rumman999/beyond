@@ -5,6 +5,10 @@ import { refreshTaps } from './taps';
 export type ApiResult<T> = { data: T | null; error: string | null; aiRestingUntil: string | null; limited?: boolean };
 
 // Functions whose taps count against a daily allowance (see lib/taps.ts).
+// Functions that add or remove items in the Approve queue: the tab badge recounts after them.
+const QUEUE = new Set(['actions-decide', 'draft-reply', 'inbox-scan', 'command']);
+export const PENDING_CHANGED = 'beyond:pending-changed';
+
 const TAPPED = new Set(['socials', 'draft-reply', 'command', 'transcribe', 'log', 'brief', 'inbox-scan', 'money', 'push']);
 
 /** Calls an Edge Function and normalises errors, including "AI is resting until …". */
@@ -12,6 +16,7 @@ export async function callFunction<T>(name: string, body: Record<string, unknown
   const headers = body instanceof Blob ? { 'Content-Type': body.type || 'application/octet-stream' } : undefined;
   const { data, error } = await supabase.functions.invoke<T>(name, { body, headers });
   if (TAPPED.has(name)) refreshTaps();
+  if (QUEUE.has(name)) window.dispatchEvent(new Event(PENDING_CHANGED));
   if (!error) return { data: data ?? null, error: null, aiRestingUntil: null };
   const ctx = (error as { context?: Response }).context;
   // A tap limit: the message is already written for him.

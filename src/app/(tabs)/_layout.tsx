@@ -3,6 +3,7 @@ import { CheckSquare, Home, MoreHorizontal, Sun, TrendingUp } from 'lucide-react
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme/colors';
+import { PENDING_CHANGED } from '@/lib/api';
 
 /** Items waiting for approval, refreshed every minute and when the app comes back to the front. */
 function usePendingCount(): number {
@@ -15,9 +16,11 @@ function usePendingCount(): number {
     const t = setInterval(load, 60_000);
     const onShow = () => document.visibilityState === 'visible' && load();
     document.addEventListener('visibilitychange', onShow);
+    window.addEventListener(PENDING_CHANGED, load); // right after approve, skip or a new draft
     return () => {
       clearInterval(t);
       document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener(PENDING_CHANGED, load);
     };
   }, []);
   return n;
