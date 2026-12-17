@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ChevronRight, ExternalLink, RefreshCw, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Banner } from '@/components/Banner';
@@ -27,6 +27,13 @@ export default function Brief() {
   const [busy, setBusy] = useState(false);
   const remakeTap = useTap(tab === 'today' ? 'brief_remake' : 'weekly_remake');
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Opening Brief from a link (Home card, a notification) shows the tab that link asks for, not the last one used.
+  useFocusEffect(
+    useCallback(() => {
+      if (params.tab === 'week' || params.tab === 'today') setTab(params.tab);
+    }, [params.tab]),
+  );
 
   const load = useCallback(async () => {
     const [{ data: b }, { data: w }] = await Promise.all([

@@ -51,7 +51,7 @@ export function NotificationsCard() {
       <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
         <Bell size={16} aria-hidden /> Notifications
       </h2>
-      <p className="mt-1 text-sm text-ink-soft">The 7:00 AM brief, the Sunday report and a heads-up before meetings with outside people.</p>
+      <p className="mt-1 text-sm text-ink-soft">The 7:00 AM brief, the Sunday report, a heads-up before meetings with outside people, and subscription renewals 3 days ahead.</p>
       {state === 'loading' ? <p className="mt-3 text-sm text-ink-soft">Checking…</p> : null}
       {HELP[state] ? <p className="mt-3 text-sm text-ink">{HELP[state]}</p> : null}
       {canToggle ? (

@@ -10,6 +10,8 @@ import { supabase } from '@/lib/supabase';
 import { useRecorder } from '@/lib/useRecorder';
 import { TapNote } from '@/components/TapNote';
 import { useTap } from '@/lib/taps';
+import { ProgressBar } from '@/components/ProgressBar';
+import { VoiceStatus } from '@/components/VoiceStatus';
 
 const H2 = 'text-xs font-semibold uppercase tracking-wide text-ink-soft';
 
@@ -21,6 +23,7 @@ export default function Track() {
   const [nextRenewal, setNextRenewal] = useState<Subscription | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [hearing, setHearing] = useState(false);
   const voiceTap = useTap('voice');
   const [notice, setNotice] = useState<{ tone: 'ok' | 'warn' | 'info'; text: string; undo?: string[] } | null>(null);
   const week = thisWeek();
@@ -49,7 +52,9 @@ export default function Track() {
 
   const recorder = useRecorder(async (clip) => {
     setBusy(true);
+    setHearing(true);
     const r = await callFunction<{ text: string }>('transcribe', clip);
+    setHearing(false);
     setBusy(false);
     if (r.data?.text) setText(r.data.text.trim());
     else setNotice({ tone: 'warn', text: r.aiRestingUntil ? restingMessage(r.aiRestingUntil) : errorText(r, 'Couldn’t hear that') });
@@ -162,6 +167,7 @@ export default function Track() {
               </button>
             </div>
             {recorder.error ? <p className="text-xs text-coral">{recorder.error}</p> : null}
+            <VoiceStatus show={hearing} />
             <TapNote tap={voiceTap} what="Voice" />
           </form>
 
@@ -192,16 +198,7 @@ export default function Track() {
                       <b>{fmtAmount(done)}</b> <span className="text-ink-soft">/ {fmtAmount(target)} {g.unit}</span>
                     </span>
                   </div>
-                  <div
-                    className="h-2.5 overflow-hidden rounded-full bg-line"
-                    role="progressbar"
-                    aria-label={`${g.name} progress`}
-                    aria-valuenow={pct}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                  >
-                    <div className={`h-full rounded-full ${kept ? 'bg-ok' : 'bg-coral'}`} style={{ width: `${pct}%` }} />
-                  </div>
+                  <ProgressBar pct={pct} done={kept} label={`${g.name} progress`} />
                   <p className="text-sm text-ink-soft">{nudge(done, target, g.unit)}</p>
                 </article>
               );

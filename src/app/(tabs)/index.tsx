@@ -80,7 +80,7 @@ export default function Home() {
         </section>
       ) : null}
 
-      <NavLink href="/brief" className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
+      <NavLink href="/brief?tab=today" className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
         <span className="flex items-center text-xs font-semibold uppercase tracking-wide text-coral">
           <span className="flex-1">Morning brief</span>
           <ChevronRight size={16} aria-hidden className="text-ink-soft" />

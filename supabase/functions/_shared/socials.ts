@@ -6,7 +6,6 @@ import { ai } from './ai/index.ts';
 import { getLanguage } from './drafts.ts';
 import { listWindow } from './google/calendar.ts';
 import { listSentSubjects } from './google/gmail.ts';
-import { sendPush } from './push.ts';
 import { bestIndices, cleanProfile, FEEDBACK_LABEL, mentionsPrivate, notableDates, pickPillars, PLATFORM_FORMAT, privateWords } from './social-profile.ts';
 import { addDays, localDate, sundayOf } from './time.ts';
 
@@ -163,9 +162,8 @@ export async function makeIdeas(user: User, token: string, notify: boolean) {
   await admin.from('content_ideas').delete().eq('user_id', user.id).eq('week_start', week).eq('status', 'new');
   const { error } = await admin.from('content_ideas').insert(data.map((d) => ({ ...d, user_id: user.id, week_start: week, model: modelId })));
   if (error) throw new Error(`save ideas: ${error.message}`);
-  if (notify) {
-    await sendPush(user.id, { title: '3 post ideas for this week', body: data.map((d) => d.title).join(' · ').slice(0, 140), url: '/socials', tag: 'ideas' });
-  }
+  // No notification for ideas (user's choice, 2026-12-17): they wait quietly on the Socials screen.
+  void notify;
   return { ideas: data.length, week };
 }
 

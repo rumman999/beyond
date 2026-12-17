@@ -155,7 +155,7 @@ export async function makeDailyBrief(user: User, token: string, notify: boolean)
   if (notify) {
     const waiting = brief.emails.drafts_ready + brief.emails.nudges_ready;
     const facts = `${meetings.filter((m) => !m.all_day).length} meetings today · ${waiting} ${waiting === 1 ? 'email' : 'emails'} ready to approve`;
-    pushed = (await sendPush(user.id, { title: 'Your morning brief', body: facts, url: '/brief', tag: 'brief' })).sent;
+    pushed = (await sendPush(user.id, { title: 'Your morning brief', body: facts, url: '/brief?tab=today', tag: 'brief' })).sent;
   }
   return { day, meetings: meetings.length, news: ids.length, summary: !!brief.summary, pushed };
 }

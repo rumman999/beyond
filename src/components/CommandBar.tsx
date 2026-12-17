@@ -4,6 +4,7 @@ import { callFunction, restingMessage, warmFunctions, type PendingAction } from 
 import { useTap } from '@/lib/taps';
 import { useRecorder } from '@/lib/useRecorder';
 import { TapNote } from './TapNote';
+import { VoiceStatus } from './VoiceStatus';
 import { Banner } from './Banner';
 import { EventCard } from './EventCard';
 
@@ -78,7 +79,7 @@ export function CommandBar({ onChanged }: { onChanged?: () => void }) {
 
   const busy = phase !== 'idle';
   const status =
-    phase === 'transcribing' ? 'Listening back…' : phase === 'thinking' ? 'Working it out…' : null;
+    phase === 'transcribing' ? 'Turning your voice into text…' : phase === 'thinking' ? 'Working it out…' : null;
 
   return (
     <section className="flex flex-col gap-3">
@@ -130,6 +131,7 @@ export function CommandBar({ onChanged }: { onChanged?: () => void }) {
           </button>
         ) : null}
       </form>
+      <VoiceStatus show={phase === 'transcribing'} />
       <TapNote tap={commandTap} what="Commands" />
       <TapNote tap={voiceTap} what="Voice" />
 

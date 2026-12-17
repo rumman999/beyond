@@ -86,7 +86,7 @@ Google connections, drafts and logs from development are **not** carried over.
 - **To read everything again:** set `settings.receipts_backfill_done = false`. Already-filed emails are skipped by `receipts.message_id`.
 
 ## Socials
-- **`socials` function:** Sunday 8:00 AM gives 3 post ideas from his week. A "New ideas" button is allowed 3 rounds a day. Comment replies come as 3 drafts to copy.
+- **`socials` function:** Sunday 8:00 AM gives 3 post ideas from his week (no notification: they wait on the Socials screen). A "New ideas" button is allowed 3 rounds a day. Comment replies come as 3 drafts to copy.
 - **Never posts:** Beyond has no access to any social account. He copies the text and posts it himself.
 - **Privacy:** the prompts forbid naming people, companies, deals or amounts from private meetings and emails.
 - **About you** (Socials → About you, `/social-profile`): who he is, up to 5 topics, voice, things to avoid, platforms and up to 5 past posts. Stored in `settings.social_profile`, `social_voice` and `social_platforms`. Ask him to fill this in on day 1: with an empty profile the ideas are generic.
