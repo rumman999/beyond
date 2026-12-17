@@ -91,3 +91,9 @@ Google connections, drafts and logs from development are **not** carried over.
 - **Privacy:** the prompts forbid naming people, companies, deals or amounts from private meetings and emails.
 - **About you** (Socials → About you, `/social-profile`): who he is, up to 5 topics, voice, things to avoid, platforms and up to 5 past posts. Stored in `settings.social_profile`, `social_voice` and `social_platforms`. Ask him to fill this in on day 1: with an empty profile the ideas are generic.
 - **How ideas are made:** 6 are drafted from the profile, his liked and passed ideas (with the reason he tapped), his week (meetings, sent-email subjects, logbook, wins, headlines), notable dates and platform formats. Any idea naming a meeting guest, their company or a private name is dropped in code. Then a light AI call keeps the best 3. Expect 3–4 Sundays of feedback before they clearly fit him.
+
+## Tap limits
+- **What they are:** every AI-using button has a daily allowance, a short gap between taps, and stops when only `app_config.tap_reserve` (15) strong-model calls are left, so the timers (brief, prep, weekly report) always have AI. Timer jobs never count.
+- **Numbers:** `app_config.tap_limits` (JSON: `day`, `gap` in seconds, `strong`). Change them with SQL; no deploy needed. Counters are in `tap_usage` (per local day, cleared after 30 days).
+- **Defaults per day:** ideas 3 · comment replies 30 · email drafts/rewrites 40 · commands 60 · voice 30 · Logbook AI reads 50 · brief remakes 3 · weekly report remakes 3 · inbox checks 10 (2 min apart) · receipt checks 6 (2 min apart) · test notifications 10.
+- A run that fails gives its tap back. The app shows "N left today" only when 3 or fewer are left.
