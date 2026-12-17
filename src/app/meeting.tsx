@@ -47,7 +47,7 @@ export default function Meeting() {
 
           {prep.about ? (
             <section className="flex flex-col gap-3 rounded-2xl border border-rose-line bg-rose p-4">
-              <p className="text-base leading-7 text-ink">{prep.about}</p>
+              <p className="whitespace-pre-line text-base leading-7 text-ink">{prep.about}</p>
               {prep.goals.length ? (
                 <div className="flex flex-col gap-1.5">
                   <h2 className="text-xs font-semibold uppercase tracking-wide text-coral">Goals</h2>

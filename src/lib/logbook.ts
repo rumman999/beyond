@@ -1,4 +1,4 @@
-// Logbook helpers for the app (pure). Weeks run Saturday to Friday, like the Friday report.
+// Logbook helpers for the app (pure). Weeks run Monday to Sunday, like the Sunday report.
 
 export type Goal = { id: string; name: string; unit: string; target: number; keywords: string[]; position: number; active: boolean };
 export type Entry = { id: string; goal_id: string; amount: number; logged_on: string; note: string | null; created_at: string };
@@ -13,10 +13,10 @@ export const DEFAULT_GOALS: Omit<Goal, 'id' | 'active'>[] = [
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** Days since Saturday: Sat 0 … Fri 6. */
-export const dayOfWeek = (d = new Date()) => (d.getDay() + 1) % 7;
+/** Days since Monday: Mon 0 … Sun 6. */
+export const dayOfWeek = (d = new Date()) => (d.getDay() + 6) % 7;
 
-/** The week containing `d`, as local dates: { start: Saturday, end: Friday }. */
+/** The week containing `d`, as local dates: { start: Monday, end: Sunday }. */
 export function thisWeek(d = new Date()): { start: string; end: string; label: string } {
   const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - dayOfWeek(d));
   const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
@@ -39,5 +39,5 @@ export function nudge(done: number, target: number, unit: string, day = dayOfWee
   if (done === 0 && day <= 1) return 'Fresh week. A little today is a good start.';
   if (done / target >= (day + 1) / 7) return 'Ahead of pace. Keep it easy and steady.';
   const perDay = Math.ceil(left / daysLeft);
-  return `About ${fmtAmount(perDay)} ${unitFor(unit, perDay)} a day gets you there by Friday.`;
+  return `About ${fmtAmount(perDay)} ${unitFor(unit, perDay)} a day gets you there by Sunday.`;
 }

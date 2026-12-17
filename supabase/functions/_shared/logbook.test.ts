@@ -47,8 +47,8 @@ describe('AI answers', () => {
 
 describe('weeks run Saturday to Friday', () => {
   it('finds the Saturday', () => {
-    expect(weekStart('2026-12-19')).toBe('2026-12-19'); // Saturday
-    expect(weekStart('2026-12-17')).toBe('2026-12-12'); // Thursday
-    expect(weekStart('2026-12-18')).toBe('2026-12-12'); // Friday closes the week
+    expect(weekStart('2026-12-14')).toBe('2026-12-14'); // Monday
+    expect(weekStart('2026-12-17')).toBe('2026-12-14'); // Thursday
+    expect(weekStart('2026-12-20')).toBe('2026-12-14'); // Sunday closes the week
   });
 });

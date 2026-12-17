@@ -15,7 +15,11 @@ export const PREP_HOURS_AHEAD = 12;
 export const PREPS_PER_DAY = 8;
 const PEOPLE_LOOKED_UP = 3;
 
-const LANG_RULE = { en: 'Write in English.', bn: 'Write in Bangla (বাংলা).', both: 'Write in English.' } as const;
+const LANG_RULE = {
+  en: 'Write in English.',
+  bn: 'Write in Bangla (বাংলা).',
+  both: 'Write every text in English, then the same text in Bangla (বাংলা) on a new line.',
+} as const;
 
 type Person = { name: string; email: string; last_at: string | null; last_subject: string | null; last_dir: 'from' | 'to' | null };
 

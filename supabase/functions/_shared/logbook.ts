@@ -102,9 +102,9 @@ export function validateParsed(v: unknown, goals: Goal[]): Parsed[] {
     .filter((i) => ids.has(i.goal_id) && Number.isFinite(i.amount) && i.amount > 0 && i.amount <= 100000);
 }
 
-/** Saturday that starts the week containing `date` ("YYYY-MM-DD"). Weeks run Saturday to Friday. */
+/** Monday that starts the week containing `date` ("YYYY-MM-DD"). Weeks run Monday to Sunday. */
 export function weekStart(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
-  const back = (d.getUTCDay() + 1) % 7; // Sat → 0, Sun → 1, … Fri → 6
+  const back = (d.getUTCDay() + 6) % 7; // Mon → 0, … Sun → 6
   return new Date(d.getTime() - back * 86_400_000).toISOString().slice(0, 10);
 }

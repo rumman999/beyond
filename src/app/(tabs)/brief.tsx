@@ -94,7 +94,7 @@ export default function Brief() {
         )
       ) : weekly === undefined ? <p className="text-sm text-ink-soft">Loading…</p>
       : weekly === null ? (
-        <Empty text="Your weekly report arrives on Friday at 7:00 PM." busy={busy} onMake={makeNow} />
+        <Empty text="Your weekly flight report arrives on Sunday at 7:00 PM." busy={busy} onMake={makeNow} />
       ) : (
         <WeekView report={weekly} footer={remake} />
       )}
@@ -121,7 +121,7 @@ function Empty({ text, busy, onMake }: { text: string; busy: boolean; onMake: ()
 function Summary({ text, model, made }: { text: string | null; model: string | null; made: string }) {
   return (
     <section className="flex flex-col gap-2 rounded-2xl border border-rose-line bg-rose p-4">
-      <p className="text-base leading-7 text-ink">{text ?? 'The AI summary is missing today (free daily limits). The facts below are complete.'}</p>
+      <p className="whitespace-pre-line text-base leading-7 text-ink">{text ?? 'The AI summary is missing today (free daily limits). The facts below are complete.'}</p>
       <p className="flex items-center gap-1 text-xs text-ink-soft">
         {model ? <><Sparkles size={12} aria-hidden /> {model} · </> : null}made {emailTime(made)}
       </p>

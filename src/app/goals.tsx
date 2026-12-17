@@ -57,7 +57,7 @@ export default function Goals() {
   };
 
   return (
-    <Screen title="Weekly goals" subtitle="Weeks run Saturday to Friday." back={{ href: '/track', label: 'Track' }}>
+    <Screen title="Weekly goals" subtitle="Weeks run Monday to Sunday." back={{ href: '/track', label: 'Track' }}>
       {notice ? <Banner tone={notice === 'Saved.' ? 'ok' : 'warn'}>{notice}</Banner> : null}
       {rows === null ? (
         <p className="text-sm text-ink-soft">Loading…</p>
