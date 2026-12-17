@@ -96,9 +96,12 @@ function Ideas({ onNotice }: { onNotice: (n: { tone: 'warn' | 'info'; text: stri
   const [hasProfile, setHasProfile] = useState(true);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('content_ideas').select('id, title, hook, outline, status').in('status', ['new', 'saved'])
-      .order('week_start', { ascending: false }).order('created_at').limit(9);
-    setIdeas((data ?? []) as Idea[]);
+    const { data } = await supabase.from('content_ideas').select('id, week_start, title, hook, outline, status').in('status', ['new', 'saved'])
+      .order('week_start', { ascending: false }).order('created_at').limit(12);
+    const rows = (data ?? []) as (Idea & { week_start: string })[];
+    // Only the latest week's fresh ideas, plus anything he saved.
+    const latest = rows.find((r) => r.status === 'new')?.week_start;
+    setIdeas(rows.filter((r) => r.status === 'saved' || r.week_start === latest));
   }, []);
 
   useEffect(() => {

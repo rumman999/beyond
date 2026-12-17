@@ -7,7 +7,7 @@ import { getLanguage } from './drafts.ts';
 import { listWindow } from './google/calendar.ts';
 import { listSentSubjects } from './google/gmail.ts';
 import { sendPush } from './push.ts';
-import { bestIndices, cleanProfile, FEEDBACK_LABEL, notableDates, pickPillars, PLATFORM_FORMAT } from './social-profile.ts';
+import { bestIndices, cleanProfile, FEEDBACK_LABEL, mentionsPrivate, notableDates, pickPillars, PLATFORM_FORMAT, privateWords } from './social-profile.ts';
 import { addDays, localDate, sundayOf } from './time.ts';
 
 const PLATFORM_NAMES: Record<string, string> = { linkedin: 'LinkedIn', x: 'X (Twitter)', facebook: 'Facebook', instagram: 'Instagram' };
@@ -116,7 +116,18 @@ export async function makeIdeas(user: User, token: string, notify: boolean) {
     (old.data ?? []).length ? `Earlier ideas (do not repeat): ${(old.data ?? []).map((o) => o.title).join('; ')}` : '',
   ].filter(Boolean).join('\n');
 
-  const { data: drafts, modelId } = await ai({ tier: 'quality', task: 'content_ideas', system, user: user_, parse: (v) => parseIdeas(v, 6) });
+  const { data: generated, modelId } = await ai({ tier: 'quality', task: 'content_ideas', system, user: user_, parse: (v) => parseIdeas(v, 6) });
+
+  // Safety net for the privacy rule: drop any idea naming a meeting guest, their company, or a private name
+  // from his calendar or sent subjects. Words he made public (profile, topics, past posts, headlines) are allowed.
+  const secret = privateWords({
+    people: meetings.flatMap((e) => (e.attendees ?? []).filter((a) => !a.resource)),
+    titles: [...meetings.map((e) => e.summary ?? ''), ...subjects],
+    publicText: [pr.about, pr.pillars.join(' '), pr.examples.join(' '), p.voice, p.topics.join(' '), headlines.join(' ')].join(' '),
+  });
+  const drafts = generated.filter((d) => !mentionsPrivate([d.title, d.hook, ...d.outline, d.based_on ?? ''].join(' '), secret));
+  if (!drafts.length) throw new Error('every idea mentioned something private; try again');
+  if (drafts.length < generated.length) console.warn(`dropped ${generated.length - drafts.length} idea(s) naming private details`);
 
   // Second, cheap call: keep the 3 that fit him best. If it fails, the first 3 are kept.
   let data = drafts.slice(0, 3);

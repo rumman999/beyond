@@ -73,3 +73,52 @@ export function bestIndices(v: unknown, total: number, n = 3): number[] {
   for (let i = 0; unique.length < Math.min(n, total) && i < total; i++) if (!unique.includes(i)) unique.push(i);
   return unique;
 }
+
+// Capitalised words that are ordinary in meeting titles and email subjects, so they don't count as private names.
+const COMMON = new Set((
+  'meeting meetings weekly daily monthly sync call check team review update updates project research plan planning demo interview '
+  + 'lunch dinner breakfast coffee catch with about discussion session kickoff standup intro introduction follow notes report invoice '
+  + 'receipt quick chat today tomorrow hello thanks question questions the and for from your our new next week month year quarter '
+  + 'monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october '
+  + 'november december product design sales marketing hiring board strategy budget offer contract proposal agenda launch workshop '
+  + 'training onboarding feedback retro sprint office hours meet zoom google teams call reminder invitation updated accepted declined'
+).split(' '));
+
+const MAIL_HOSTS = new Set(['gmail', 'googlemail', 'outlook', 'hotmail', 'live', 'yahoo', 'icloud', 'me', 'proton', 'protonmail', 'aol', 'gmx', 'zoho', 'mail']);
+
+/** Words that would expose private details: attendee names and emails, and unusual capitalised words from
+ *  meeting titles and sent-email subjects (company or person names). Words he made public are excluded. */
+export function privateWords(input: {
+  people: { email?: string; displayName?: string }[];
+  titles: string[];
+  publicText: string;
+}): string[] {
+  const pub = input.publicText.toLowerCase();
+  const out = new Set<string>();
+  const add = (w: string) => {
+    const k = w.toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]/g, '');
+    if (k.length >= 3 && !COMMON.has(k) && !new RegExp(`\\b${k}\\b`).test(pub)) out.add(k);
+  };
+  for (const p of input.people) {
+    (p.displayName ?? '').split(/\s+/).forEach(add);
+    const [local, domain = ''] = (p.email ?? '').toLowerCase().split('@');
+    local.split(/[._\-+0-9]+/).forEach(add);
+    const org = domain.split('.')[0];
+    if (org && !MAIL_HOSTS.has(org)) org.split(/[-_]/).forEach(add); // company name from a work address
+  }
+  for (const t of input.titles) {
+    const words = t.replace(/^\s*((re|fwd?|fw)\s*:\s*)+/i, '').split(/[\s/,:;()|&]+/).filter(Boolean);
+    const isCap = (w: string) => /^[A-Z][\w'’-]*$/.test(w);
+    const rest = words.slice(1);
+    // In Title Case titles every word is capitalised, so capitals say nothing about names: skip those.
+    if (rest.length && rest.filter(isCap).length / rest.length >= 0.6) continue;
+    for (const w of words) if (isCap(w) && !/^[A-Z]{2,4}$/.test(w)) add(w.split(/[-'’]/)[0]);
+  }
+  return [...out];
+}
+
+/** True when the text mentions any of the private words (whole words, any case). */
+export function mentionsPrivate(text: string, words: string[]): boolean {
+  const t = text.toLowerCase();
+  return words.some((w) => new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`).test(t));
+}
