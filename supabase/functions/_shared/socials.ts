@@ -16,7 +16,6 @@ const LANG_RULE = {
   bn: 'Write in Bangla (বাংলা).',
   both: 'Write half of the ideas in English and half in Bangla (বাংলা).',
 } as const;
-const IDEA_BATCHES_PER_DAY = 3;
 
 async function prefs(userId: string) {
   const { data } = await admin.from('settings').select('timezone, field_topics, social_voice, social_platforms, social_profile').eq('user_id', userId).maybeSingle();
@@ -55,9 +54,7 @@ export async function makeIdeas(user: User, token: string, notify: boolean) {
   const week = sundayOf(today); // ideas arrive Sunday 08:00 for the week ahead
   const since = addDays(today, -7);
 
-  const { count: madeToday } = await admin.from('content_ideas').select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id).gte('created_at', `${today}T00:00:00Z`);
-  if ((madeToday ?? 0) >= IDEA_BATCHES_PER_DAY * 3) return { limited: true };
+  // Taps are limited by withTap('ideas') in the socials function; the Sunday timer is not.
 
   const now = new Date();
   const [meetings, subjects, sent, goals, logs, report, briefs, old, liked, passed] = await Promise.all([

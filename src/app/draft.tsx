@@ -3,8 +3,10 @@ import { Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Banner } from '@/components/Banner';
 import { Screen } from '@/components/Screen';
-import { callFunction, daysSince, emailTime, restingMessage, type PendingAction } from '@/lib/api';
+import { callFunction, errorText, daysSince, emailTime, restingMessage, type PendingAction } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
+import { TapNote } from '@/components/TapNote';
+import { useTap } from '@/lib/taps';
 
 // Static export: the draft id comes in as ?id=… rather than a dynamic route segment.
 export default function Draft() {
@@ -15,6 +17,7 @@ export default function Draft() {
   const [body, setBody] = useState('');
   const [change, setChange] = useState('');
   const [busy, setBusy] = useState<'send' | 'skip' | 'redraft' | null>(null);
+  const redraftTap = useTap('draft');
   const [notice, setNotice] = useState<string | null>(null);
   const [why, setWhy] = useState<{ reason: string | null; received_at: string } | null>(null);
   const [sentAt, setSentAt] = useState<string | null>(null); // follow-ups: when his unanswered email went out
@@ -57,7 +60,7 @@ export default function Draft() {
     const r = await callFunction('draft-reply', { action_id: action.id, instruction: change });
     setBusy(null);
     if (r.aiRestingUntil) return setNotice(restingMessage(r.aiRestingUntil));
-    if (r.error) return setNotice(`Couldn't redraft: ${r.error}`);
+    if (r.error) return setNotice(errorText(r, 'Couldn’t redraft'));
     setChange('');
     await load();
   };
@@ -136,12 +139,13 @@ export default function Draft() {
               <button
                 type="button"
                 onClick={redraft}
-                disabled={!change.trim() || busy !== null}
+                disabled={!change.trim() || busy !== null || redraftTap.blocked}
                 className="h-11 rounded-xl border border-line px-4 text-sm font-medium text-coral disabled:opacity-50"
               >
                 {busy === 'redraft' ? 'Rewriting…' : 'Rewrite'}
               </button>
             </div>
+            <TapNote tap={redraftTap} />
           </div>
 
           <div className="sticky bottom-0 -mx-5 flex flex-col gap-2 border-t border-line bg-bg px-5 pb-4 pt-3">

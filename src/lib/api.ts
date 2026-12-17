@@ -1,14 +1,28 @@
 import { readFunctionError } from './auth';
 import { supabase } from './supabase';
+import { refreshTaps } from './taps';
 
-export type ApiResult<T> = { data: T | null; error: string | null; aiRestingUntil: string | null };
+export type ApiResult<T> = { data: T | null; error: string | null; aiRestingUntil: string | null; limited?: boolean };
+
+// Functions whose taps count against a daily allowance (see lib/taps.ts).
+const TAPPED = new Set(['socials', 'draft-reply', 'command', 'transcribe', 'log', 'brief', 'inbox-scan', 'money', 'push']);
 
 /** Calls an Edge Function and normalises errors, including "AI is resting until …". */
 export async function callFunction<T>(name: string, body: Record<string, unknown> | Blob = {}): Promise<ApiResult<T>> {
   const headers = body instanceof Blob ? { 'Content-Type': body.type || 'application/octet-stream' } : undefined;
   const { data, error } = await supabase.functions.invoke<T>(name, { body, headers });
+  if (TAPPED.has(name)) refreshTaps();
   if (!error) return { data: data ?? null, error: null, aiRestingUntil: null };
   const ctx = (error as { context?: Response }).context;
+  // A tap limit: the message is already written for him.
+  if (ctx && ctx.status === 429) {
+    try {
+      const b = await ctx.clone().json();
+      if (b?.tap) return { data: null, error: String(b.error), aiRestingUntil: null, limited: true };
+    } catch {
+      /* fall through */
+    }
+  }
   if (ctx && ctx.status === 503) {
     try {
       const b = await ctx.clone().json();
@@ -18,6 +32,11 @@ export async function callFunction<T>(name: string, body: Record<string, unknown
     }
   }
   return { data: null, error: await readFunctionError(error), aiRestingUntil: null };
+}
+
+/** Error text for a banner: tap-limit messages as they are, other errors after a short prefix. */
+export function errorText(r: { error: string | null; limited?: boolean }, prefix: string): string {
+  return r.limited ? r.error ?? '' : `${prefix}: ${r.error}`;
 }
 
 export function restingMessage(until: string | null): string {

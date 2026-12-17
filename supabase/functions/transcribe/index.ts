@@ -3,6 +3,7 @@
 // the app so the user can check it before running it as a command.
 import { admin, HttpError, requireAllowedUser } from '../_shared/admin.ts';
 import { handle } from '../_shared/handler.ts';
+import { withTap } from '../_shared/taps.ts';
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const MODEL = 'whisper-large-v3'; // better than -turbo for Bangla
@@ -15,23 +16,24 @@ Deno.serve(handle(async (req) => {
   if (audio.byteLength < 1000) throw new HttpError(400, 'That recording was empty. Hold the mic and speak.');
   if (audio.byteLength > MAX_BYTES) throw new HttpError(400, 'That recording is too long. Keep it under a minute.');
 
-  const key = Deno.env.get('GROQ_API_KEY');
-  if (!key) throw new HttpError(500, 'Voice is not set up (missing Groq key)');
+  return await withTap(user.id, 'voice', async () => {
+    const key = Deno.env.get('GROQ_API_KEY');
+    if (!key) throw new HttpError(500, 'Voice is not set up (missing Groq key)');
 
-  // Language hint from Settings; "both" lets Whisper detect it.
-  const { data: st } = await admin.from('settings').select('language').eq('user_id', user.id).maybeSingle();
-  const ext = type.includes('mp4') || type.includes('m4a') || type.includes('aac') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
-  const form = new FormData();
-  form.append('file', new Blob([audio], { type }), `command.${ext}`);
-  form.append('model', MODEL);
-  form.append('response_format', 'json');
-  form.append('temperature', '0');
-  if (st?.language === 'bn' || st?.language === 'en') form.append('language', st.language);
+    // Language hint from Settings; "both" lets Whisper detect it.
+    const { data: st } = await admin.from('settings').select('language').eq('user_id', user.id).maybeSingle();
+    const ext = type.includes('mp4') || type.includes('m4a') || type.includes('aac') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+    const form = new FormData();
+    form.append('file', new Blob([audio], { type }), `command.${ext}`);
+    form.append('model', MODEL);
+    form.append('response_format', 'json');
+    form.append('temperature', '0');
+    if (st?.language === 'bn' || st?.language === 'en') form.append('language', st.language);
 
-  const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}` },
-    body: form,
+    const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}` },
+      body: form,
   });
   if (res.status === 429) {
     const wait = Number(res.headers.get('retry-after') ?? '60');
@@ -44,4 +46,5 @@ Deno.serve(handle(async (req) => {
   const text = String(body.text ?? '').trim();
   if (!text) throw new HttpError(422, "Couldn't hear anything. Try again a bit closer to the mic.");
   return { text };
+  });
 }));

@@ -3,8 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Banner } from '@/components/Banner';
 import { NavLink } from '@/components/NavLink';
 import { Card, Screen } from '@/components/Screen';
-import { callFunction, restingMessage, warmFunctions } from '@/lib/api';
+import { callFunction, errorText, restingMessage, warmFunctions } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
+import { TapNote } from '@/components/TapNote';
+import { useTap } from '@/lib/taps';
 
 type Idea = { id: string; title: string; hook: string; outline: string[]; status: string };
 
@@ -94,6 +96,7 @@ function Ideas({ onNotice }: { onNotice: (n: { tone: 'warn' | 'info'; text: stri
   const [ideas, setIdeas] = useState<Idea[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [hasProfile, setHasProfile] = useState(true);
+  const tap = useTap('ideas');
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('content_ideas').select('id, week_start, title, hook, outline, status').in('status', ['new', 'saved'])
@@ -115,11 +118,10 @@ function Ideas({ onNotice }: { onNotice: (n: { tone: 'warn' | 'info'; text: stri
   const generate = async () => {
     setBusy(true);
     onNotice(null);
-    const r = await callFunction<{ limited?: boolean }>('socials', { op: 'ideas' });
+    const r = await callFunction('socials', { op: 'ideas' });
     setBusy(false);
     if (r.aiRestingUntil) onNotice({ tone: 'warn', text: restingMessage(r.aiRestingUntil) });
-    else if (r.error) onNotice({ tone: 'warn', text: `Couldn’t get ideas: ${r.error}` });
-    else if (r.data?.limited) onNotice({ tone: 'info', text: 'That’s 3 rounds today (free AI limits). More tomorrow.' });
+    else if (r.error) onNotice({ tone: 'warn', text: errorText(r, 'Couldn’t get ideas') });
     await load();
   };
 
@@ -136,16 +138,18 @@ function Ideas({ onNotice }: { onNotice: (n: { tone: 'warn' | 'info'; text: stri
       ) : ideas.length === 0 ? (
         <Card>
           <p className="text-sm text-ink">3 ideas arrive every Sunday at 8:00 AM.</p>
-          <button type="button" onClick={generate} disabled={busy} className="mt-3 h-11 w-full rounded-xl bg-coral text-sm font-semibold text-white hover:bg-coral-press disabled:opacity-60">
+          <button type="button" onClick={generate} disabled={busy || tap.blocked} className="mt-3 h-11 w-full rounded-xl bg-coral text-sm font-semibold text-white hover:bg-coral-press disabled:opacity-60">
             {busy ? 'Thinking… (about 15 s)' : 'Get ideas now'}
           </button>
+          <TapNote tap={tap} className="mt-2 text-center" />
         </Card>
       ) : (
         <>
           {ideas.map((i) => <IdeaCard key={i.id} idea={i} onChange={load} />)}
-          <button type="button" onClick={generate} disabled={busy} className="flex h-10 items-center justify-center gap-1.5 text-sm font-medium text-coral disabled:opacity-60">
+          <button type="button" onClick={generate} disabled={busy || tap.blocked} className="flex h-10 items-center justify-center gap-1.5 text-sm font-medium text-coral disabled:opacity-60">
             <RefreshCw size={14} aria-hidden className={busy ? 'animate-spin' : ''} /> {busy ? 'Thinking…' : 'New ideas'}
           </button>
+          <TapNote tap={tap} className="-mt-2 text-center" />
         </>
       )}
     </>
@@ -157,6 +161,7 @@ function Reply({ onNotice }: { onNotice: (n: { tone: 'warn'; text: string } | nu
   const [tone, setTone] = useState('Warm');
   const [busy, setBusy] = useState(false);
   const [replies, setReplies] = useState<string[]>([]);
+  const tap = useTap('comment_reply');
 
   const draft = async () => {
     if (!comment.trim()) return;
@@ -166,7 +171,7 @@ function Reply({ onNotice }: { onNotice: (n: { tone: 'warn'; text: string } | nu
     const r = await callFunction<{ replies: string[] }>('socials', { op: 'reply', comment, tone: tone.toLowerCase() });
     setBusy(false);
     if (r.aiRestingUntil) return onNotice({ tone: 'warn', text: restingMessage(r.aiRestingUntil) });
-    if (r.error) return onNotice({ tone: 'warn', text: `Couldn’t draft: ${r.error}` });
+    if (r.error) return onNotice({ tone: 'warn', text: errorText(r, 'Couldn’t draft') });
     setReplies(r.data?.replies ?? []);
   };
 
@@ -196,9 +201,10 @@ function Reply({ onNotice }: { onNotice: (n: { tone: 'warn'; text: string } | nu
             </button>
           ))}
         </div>
-        <button type="button" onClick={draft} disabled={busy || !comment.trim()} className="h-11 rounded-xl bg-coral text-sm font-semibold text-white hover:bg-coral-press disabled:opacity-50">
+        <button type="button" onClick={draft} disabled={busy || !comment.trim() || tap.blocked} className="h-11 rounded-xl bg-coral text-sm font-semibold text-white hover:bg-coral-press disabled:opacity-50">
           {busy ? 'Writing…' : 'Draft replies'}
         </button>
+        <TapNote tap={tap} className="text-center" />
       </div>
       {replies.map((r, i) => (
         <div key={i} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">

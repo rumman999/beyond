@@ -2,6 +2,7 @@
 import { admin, HttpError, requireAllowedUser } from '../_shared/admin.ts';
 import { handle } from '../_shared/handler.ts';
 import { publicKey, sendPush } from '../_shared/push.ts';
+import { withTap } from '../_shared/taps.ts';
 
 const isB64Url = (s: unknown, max: number) => typeof s === 'string' && s.length > 0 && s.length <= max && /^[A-Za-z0-9_-]+=*$/.test(s);
 
@@ -33,13 +34,12 @@ Deno.serve(handle(async (req) => {
   }
 
   if (op === 'test') {
-    const r = await sendPush(user.id, {
+    return await withTap(user.id, 'push_test', () => sendPush(user.id, {
       title: 'Beyond',
       body: 'Notifications are on. You will hear from me for your brief and before meetings.',
       url: '/',
       tag: 'test',
-    }, true);
-    return r;
+    }, true));
   }
 
   throw new HttpError(400, 'op must be key, subscribe, unsubscribe or test');

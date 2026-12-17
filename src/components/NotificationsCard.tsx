@@ -2,6 +2,8 @@ import { Bell } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Card } from './Screen';
 import { disablePush, enablePush, pushState, testPush, type PushState } from '@/lib/push';
+import { useTap } from '@/lib/taps';
+import { TapNote } from './TapNote';
 
 const HELP: Partial<Record<PushState, string>> = {
   'needs-install': 'On iPhone, notifications work only in the installed app: in Safari tap Share → Add to Home Screen, then open Beyond from the Home Screen and turn them on here.',
@@ -13,6 +15,7 @@ export function NotificationsCard() {
   const [state, setState] = useState<PushState>('loading');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const testTap = useTap('push_test');
 
   useEffect(() => {
     pushState().then(setState).catch(() => setState('unsupported'));
@@ -64,11 +67,14 @@ export function NotificationsCard() {
             {busy ? 'Working…' : state === 'on' ? 'Turn off on this phone' : 'Turn on'}
           </button>
           {state === 'on' ? (
-            <button type="button" onClick={test} disabled={busy} className="h-11 rounded-xl border border-line px-4 text-sm font-medium text-coral disabled:opacity-60">
+            <button type="button" onClick={test} disabled={busy || testTap.blocked} className="h-11 rounded-xl border border-line px-4 text-sm font-medium text-coral disabled:opacity-60">
               Test
             </button>
           ) : null}
         </div>
+      ) : null}
+      {state === 'on' ? (
+        <TapNote tap={testTap} what="Test notifications" className="mt-2" />
       ) : null}
       {note ? <p className="mt-2 text-xs text-ink-soft">{note}</p> : null}
     </Card>

@@ -3,11 +3,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Banner } from '@/components/Banner';
 import { Card, Screen } from '@/components/Screen';
 import {
-  callFunction, inDays, money, restingMessage, shortDate, todayLocal, totals, warmFunctions,
+  callFunction, errorText, inDays, money, restingMessage, shortDate, todayLocal, totals, warmFunctions,
   type Receipt, type Subscription,
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
+import { TapNote } from '@/components/TapNote';
+import { useTap } from '@/lib/taps';
 
 const H2 = 'text-xs font-semibold uppercase tracking-wide text-ink-soft';
 const FIELD = 'h-11 min-w-0 rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-coral';
@@ -30,6 +32,7 @@ export default function MoneyScreen() {
   const [subs, setSubs] = useState<Subscription[]>([]);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const checkTap = useTap('money_check');
   const [notice, setNotice] = useState<{ tone: 'ok' | 'warn' | 'info'; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ vendor: '', amount: '', currency: 'BDT', next_due: '', cadence: 'monthly' as 'monthly' | 'yearly' });
@@ -61,7 +64,7 @@ export default function MoneyScreen() {
     const r = await callFunction<RunResult>('money');
     setBusy(false);
     if (r.aiRestingUntil) setNotice({ tone: 'warn', text: restingMessage(r.aiRestingUntil) });
-    else if (r.error) setNotice({ tone: 'warn', text: `Couldn't check: ${r.error}` });
+    else if (r.error) setNotice({ tone: 'warn', text: errorText(r, 'Couldn’t check') });
     else if (r.data) {
       const more = r.data.more_waiting ? ' More are waiting: tap again, or they file on their own within a few hours.' : '';
       setNotice({ tone: 'ok', text: `Looked at ${r.data.looked_at} emails, filed ${r.data.filed} receipts.${more}` });
@@ -122,12 +125,13 @@ export default function MoneyScreen() {
       <button
         type="button"
         onClick={check}
-        disabled={busy}
+        disabled={busy || checkTap.blocked}
         className="flex h-10 w-fit items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-medium text-ink disabled:opacity-60"
       >
         <RefreshCw size={15} aria-hidden className={busy ? 'animate-spin' : ''} />
         {busy ? 'Checking Gmail… (up to a minute)' : 'Check receipts now'}
       </button>
+      <TapNote tap={checkTap} className="-mt-2" />
       {checkedAt && !busy ? <p className="-mt-2 text-xs text-ink-soft">Checked {inDays(checkedAt.slice(0, 10)) === 'today' ? 'today' : shortDate(checkedAt.slice(0, 10))}. Checks every day at 9:00 AM.</p> : null}
 
       <section className="flex flex-col gap-2">

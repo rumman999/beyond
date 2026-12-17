@@ -3,11 +3,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Banner } from '@/components/Banner';
 import { NavLink } from '@/components/NavLink';
 import { Card, Screen } from '@/components/Screen';
-import { callFunction, inDays, money, restingMessage, todayLocal, totals, warmFunctions, type Subscription } from '@/lib/api';
+import { callFunction, errorText, inDays, money, restingMessage, todayLocal, totals, warmFunctions, type Subscription } from '@/lib/api';
 import { DEFAULT_GOALS, fmtAmount, nudge, thisWeek, type Entry, type Goal } from '@/lib/logbook';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { useRecorder } from '@/lib/useRecorder';
+import { TapNote } from '@/components/TapNote';
+import { useTap } from '@/lib/taps';
 
 const H2 = 'text-xs font-semibold uppercase tracking-wide text-ink-soft';
 
@@ -19,6 +21,7 @@ export default function Track() {
   const [nextRenewal, setNextRenewal] = useState<Subscription | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const voiceTap = useTap('voice');
   const [notice, setNotice] = useState<{ tone: 'ok' | 'warn' | 'info'; text: string; undo?: string[] } | null>(null);
   const week = thisWeek();
 
@@ -49,7 +52,7 @@ export default function Track() {
     const r = await callFunction<{ text: string }>('transcribe', clip);
     setBusy(false);
     if (r.data?.text) setText(r.data.text.trim());
-    else setNotice({ tone: 'warn', text: r.aiRestingUntil ? restingMessage(r.aiRestingUntil) : `Couldn't hear that: ${r.error}` });
+    else setNotice({ tone: 'warn', text: r.aiRestingUntil ? restingMessage(r.aiRestingUntil) : errorText(r, 'Couldn’t hear that') });
   });
 
   const nameOf = (id: string) => goals?.find((g) => g.id === id);
@@ -62,7 +65,7 @@ export default function Track() {
     const r = await callFunction<{ entries: { id: string; goal_id: string; amount: number }[] }>('log', { text: sentence, date: todayLocal() });
     setBusy(false);
     if (r.aiRestingUntil) return setNotice({ tone: 'warn', text: restingMessage(r.aiRestingUntil) });
-    if (r.error) return setNotice({ tone: 'warn', text: `Not logged: ${r.error}` });
+    if (r.error) return setNotice({ tone: 'warn', text: errorText(r, 'Not logged') });
     const got = r.data?.entries ?? [];
     if (!got.length) {
       return setNotice({ tone: 'info', text: 'I couldn\'t match that to a goal. Try something like "read 20 pages".' });
@@ -142,7 +145,7 @@ export default function Track() {
                 <button
                   type="button"
                   onClick={recorder.recording ? recorder.stop : recorder.start}
-                  disabled={busy && !recorder.recording}
+                  disabled={(busy || voiceTap.blocked) && !recorder.recording}
                   aria-label={recorder.recording ? 'Stop recording' : 'Say what you did'}
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${recorder.recording ? 'bg-coral text-white' : 'bg-rose text-coral'}`}
                 >
@@ -159,6 +162,7 @@ export default function Track() {
               </button>
             </div>
             {recorder.error ? <p className="text-xs text-coral">{recorder.error}</p> : null}
+            <TapNote tap={voiceTap} what="Voice" />
           </form>
 
           {notice ? (

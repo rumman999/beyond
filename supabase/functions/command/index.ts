@@ -7,6 +7,7 @@ import { buildProposal, commandPrompt, type AIAnswer } from '../_shared/command.
 import { getAccessToken } from '../_shared/google/client.ts';
 import { listUpcoming } from '../_shared/google/calendar.ts';
 import { handle } from '../_shared/handler.ts';
+import { withTap } from '../_shared/taps.ts';
 
 Deno.serve(handle(async (req) => {
   // Step timings (ms) come back in the response so slow steps are easy to spot.
@@ -20,41 +21,43 @@ Deno.serve(handle(async (req) => {
   const command = typeof text === 'string' ? text.trim() : '';
   if (!command) throw new HttpError(400, 'Type or say a command first');
   if (command.length > 500) throw new HttpError(400, 'Please keep commands short (under 500 characters)');
+  return await withTap(user.id, 'command', async () => {
 
-  const { data: st } = await admin.from('settings').select('timezone').eq('user_id', user.id).maybeSingle();
-  const tz = st?.timezone ?? 'Asia/Dhaka';
-  mark('settings');
-  const token = await getAccessToken(user.id);
-  mark('google_token');
-  const events = await listUpcoming(token);
-  mark('calendar');
+    const { data: st } = await admin.from('settings').select('timezone').eq('user_id', user.id).maybeSingle();
+    const tz = st?.timezone ?? 'Asia/Dhaka';
+    mark('settings');
+    const token = await getAccessToken(user.id);
+    mark('google_token');
+    const events = await listUpcoming(token);
+    mark('calendar');
 
-  const prompt = commandPrompt({ text: command, events, tz });
-  const { data: answer, modelId } = await ai<AIAnswer>({
-    tier: 'quality',
-    task: 'command',
-    system: prompt.system,
-    user: prompt.user,
-    parse: (v) => {
-      if (!v || typeof v !== 'object') throw new Error('not an object');
-      return v as AIAnswer;
-    },
+    const prompt = commandPrompt({ text: command, events, tz });
+    const { data: answer, modelId } = await ai<AIAnswer>({
+      tier: 'quality',
+      task: 'command',
+      system: prompt.system,
+      user: prompt.user,
+      parse: (v) => {
+        if (!v || typeof v !== 'object') throw new Error('not an object');
+        return v as AIAnswer;
+      },
+    });
+
+    mark('ai');
+    const proposal = buildProposal(answer, events, tz);
+    if (proposal.kind === 'question') return { question: proposal.question, ms: { ...ms, total: Date.now() - t0 } };
+
+    const { data: row, error } = await admin.from('actions').insert({
+      user_id: user.id,
+      type: proposal.kind === 'create' ? 'event_create' : 'event_move',
+      status: 'pending',
+      title: proposal.title,
+      payload: { ...proposal.payload, command },
+      model: modelId,
+      origin: 'command',
+    }).select('id').single();
+    if (error) throw new HttpError(500, `Could not save the proposal: ${error.message}`);
+    mark('save');
+    return { actionId: row.id, kind: proposal.kind, title: proposal.title, payload: proposal.payload, ms: { ...ms, total: Date.now() - t0 } };
   });
-
-  mark('ai');
-  const proposal = buildProposal(answer, events, tz);
-  if (proposal.kind === 'question') return { question: proposal.question, ms: { ...ms, total: Date.now() - t0 } };
-
-  const { data: row, error } = await admin.from('actions').insert({
-    user_id: user.id,
-    type: proposal.kind === 'create' ? 'event_create' : 'event_move',
-    status: 'pending',
-    title: proposal.title,
-    payload: { ...proposal.payload, command },
-    model: modelId,
-    origin: 'command',
-  }).select('id').single();
-  if (error) throw new HttpError(500, `Could not save the proposal: ${error.message}`);
-  mark('save');
-  return { actionId: row.id, kind: proposal.kind, title: proposal.title, payload: proposal.payload, ms: { ...ms, total: Date.now() - t0 } };
 }));

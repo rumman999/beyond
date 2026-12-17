@@ -12,6 +12,7 @@ import { notifySoon, prepMeetings } from '../_shared/prep.ts';
 import { getAccessToken } from '../_shared/google/client.ts';
 import { listReplyCandidates } from '../_shared/google/gmail.ts';
 import { handle } from '../_shared/handler.ts';
+import { withTap } from '../_shared/taps.ts';
 import type { User } from 'npm:@supabase/supabase-js@2';
 import { displayName } from '../_shared/user.ts';
 
@@ -39,7 +40,7 @@ Deno.serve(handle(async (req) => {
   if (!claimed?.length) return { busy: true };
 
   try {
-    return await scan(user, now);
+    return fromCron ? await scan(user, now) : await withTap(user.id, 'inbox_check', () => scan(user, now));
   } finally {
     await admin.from('settings').update({ scan_started_at: null, inbox_checked_at: new Date().toISOString() }).eq('user_id', user.id);
   }

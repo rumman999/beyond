@@ -4,6 +4,7 @@ import { draftReply } from '../_shared/drafts.ts';
 import { draftNudge } from '../_shared/followups.ts';
 import { getAccessToken } from '../_shared/google/client.ts';
 import { handle } from '../_shared/handler.ts';
+import { withTap } from '../_shared/taps.ts';
 import { displayName } from '../_shared/user.ts';
 
 Deno.serve(handle(async (req) => {
@@ -29,11 +30,11 @@ Deno.serve(handle(async (req) => {
   if (!threadId) throw new HttpError(400, 'thread_id or action_id is required');
 
   const token = await getAccessToken(user.id);
-  return await (isNudge ? draftNudge : draftReply)({
+  return await withTap(user.id, 'draft', () => (isNudge ? draftNudge : draftReply)({
     userId: user.id, myEmail: user.email!, myName: displayName(user), token, threadId,
     origin: 'tap',
     instruction: typeof instruction === 'string' && instruction.trim() ? instruction.trim().slice(0, 300) : undefined,
     previousBody,
     existingActionId: action_id,
-  });
+  }));
 }));

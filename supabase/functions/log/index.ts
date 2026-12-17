@@ -3,6 +3,7 @@
 import { admin, HttpError, requireAllowedUser } from '../_shared/admin.ts';
 import { ai } from '../_shared/ai/index.ts';
 import { handle } from '../_shared/handler.ts';
+import { TapLimitError, withTap } from '../_shared/taps.ts';
 import { parseLog, validateParsed, type Goal, type Parsed } from '../_shared/logbook.ts';
 import { addDays, isLocalDate, localDate } from '../_shared/time.ts';
 
@@ -26,7 +27,7 @@ Deno.serve(handle(async (req) => {
   let source: 'rule' | 'ai' = 'rule';
   let model: string | null = null;
   if (!entries.length) {
-    const { data, modelId } = await ai({
+    const { data, modelId } = await withTap(user.id, 'log_ai', () => ai({
       tier: 'light',
       task: 'log_parse',
       system: [
@@ -38,6 +39,12 @@ Deno.serve(handle(async (req) => {
       ].join('\n'),
       user: `Goals:\n${goals.map((g) => `- id ${g.id}: ${g.name} (unit: ${g.unit})`).join('\n')}\n\nSentence: ${sentence}`,
       parse: (v) => validateParsed(v, goals),
+    })).catch((e) => {
+      // Out of AI reads for today: point him at the words the free rules understand.
+      if (e instanceof TapLimitError && e.info.reason === 'limit') {
+        e.message = 'Beyond couldn’t read that without the AI, and today’s AI reads are used up. Try simple words like “walked 30 min, read 20 pages”.';
+      }
+      throw e;
     });
     entries = data;
     source = 'ai';

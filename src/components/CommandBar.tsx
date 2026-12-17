@@ -1,7 +1,9 @@
 import { ArrowUp, Mic, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { callFunction, restingMessage, warmFunctions, type PendingAction } from '@/lib/api';
+import { useTap } from '@/lib/taps';
 import { useRecorder } from '@/lib/useRecorder';
+import { TapNote } from './TapNote';
 import { Banner } from './Banner';
 import { EventCard } from './EventCard';
 
@@ -14,6 +16,8 @@ export function CommandBar({ onChanged }: { onChanged?: () => void }) {
   const [card, setCard] = useState<PendingAction | null>(null);
   const [message, setMessage] = useState<{ tone: 'info' | 'warn' | 'ok'; text: string; link?: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const commandTap = useTap('command');
+  const voiceTap = useTap('voice');
 
   // Wake the functions this bar uses while the user is still typing or speaking.
   useEffect(() => {
@@ -106,7 +110,7 @@ export function CommandBar({ onChanged }: { onChanged?: () => void }) {
           <button
             type="button"
             onClick={recorder.recording ? recorder.stop : recorder.start}
-            disabled={busy}
+            disabled={(busy || voiceTap.blocked) && !recorder.recording}
             aria-label={recorder.recording ? 'Stop recording' : 'Speak a command'}
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl disabled:opacity-50 ${
               recorder.recording ? 'bg-coral text-white' : 'bg-rose text-coral'
@@ -118,7 +122,7 @@ export function CommandBar({ onChanged }: { onChanged?: () => void }) {
         {!recorder.recording ? (
           <button
             type="submit"
-            disabled={busy || !text.trim()}
+            disabled={busy || !text.trim() || commandTap.blocked}
             aria-label="Run command"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-coral text-white disabled:opacity-40"
           >
@@ -126,6 +130,8 @@ export function CommandBar({ onChanged }: { onChanged?: () => void }) {
           </button>
         ) : null}
       </form>
+      <TapNote tap={commandTap} what="Commands" />
+      <TapNote tap={voiceTap} what="Voice" />
 
       {recorder.error ? <Banner tone="warn">{recorder.error}</Banner> : null}
       {message ? (

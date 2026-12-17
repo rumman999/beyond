@@ -5,11 +5,13 @@ import { Banner } from '@/components/Banner';
 import { NavLink } from '@/components/NavLink';
 import { Card, Screen } from '@/components/Screen';
 import {
-  callFunction, clockTime, emailTime, inDays, money, restingMessage, todayLocal, warmFunctions,
+  callFunction, errorText, clockTime, emailTime, inDays, money, restingMessage, todayLocal, warmFunctions,
   type DailyBrief, type WeeklyReport,
 } from '@/lib/api';
 import { fmtAmount } from '@/lib/logbook';
 import { supabase } from '@/lib/supabase';
+import { TapNote } from '@/components/TapNote';
+import { useTap } from '@/lib/taps';
 
 type Tab = 'today' | 'week';
 type Saved<T> = { content: T; model: string | null; created_at: string; day?: string; week_end?: string };
@@ -23,6 +25,7 @@ export default function Brief() {
   const [weekly, setWeekly] = useState<Saved<WeeklyReport> | null | undefined>(undefined);
   const [prepped, setPrepped] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const remakeTap = useTap(tab === 'today' ? 'brief_remake' : 'weekly_remake');
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -50,7 +53,7 @@ export default function Brief() {
     const r = await callFunction('brief', { kind: tab === 'today' ? 'daily' : 'weekly' });
     setBusy(false);
     if (r.aiRestingUntil) setNotice(restingMessage(r.aiRestingUntil));
-    else if (r.error) setNotice(`Couldn't make it: ${r.error}`);
+    else if (r.error) setNotice(errorText(r, 'Couldn’t make it'));
     await load();
   };
 
@@ -58,13 +61,14 @@ export default function Brief() {
     <button
       type="button"
       onClick={makeNow}
-      disabled={busy}
+      disabled={busy || remakeTap.blocked}
       className="flex h-10 w-fit items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-medium text-ink disabled:opacity-60"
     >
       <RefreshCw size={15} aria-hidden className={busy ? 'animate-spin' : ''} />
       {busy ? 'Writing… (about 10 s)' : 'Make it again now'}
     </button>
   );
+  const remakeNote = <TapNote tap={remakeTap} className="-mt-2" />;
 
   return (
     <Screen title="Brief">
@@ -90,13 +94,13 @@ export default function Brief() {
         : daily === null ? (
           <Empty text="Your brief arrives every morning at 7:00 AM." busy={busy} onMake={makeNow} />
         ) : (
-          <TodayView brief={daily} prepped={prepped} footer={remake} />
+          <TodayView brief={daily} prepped={prepped} footer={<>{remake}{remakeNote}</>} />
         )
       ) : weekly === undefined ? <p className="text-sm text-ink-soft">Loading…</p>
       : weekly === null ? (
         <Empty text="Your weekly flight report arrives on Sunday at 7:00 PM." busy={busy} onMake={makeNow} />
       ) : (
-        <WeekView report={weekly} footer={remake} />
+        <WeekView report={weekly} footer={<>{remake}{remakeNote}</>} />
       )}
     </Screen>
   );

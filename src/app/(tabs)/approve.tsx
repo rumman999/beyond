@@ -6,10 +6,12 @@ import { NavLink } from '@/components/NavLink';
 import { Screen } from '@/components/Screen';
 import { EventCard } from '@/components/EventCard';
 import {
-  callFunction, daysSince, emailTime, isEventAction, restingMessage, warmFunctions,
+  callFunction, errorText, daysSince, emailTime, isEventAction, restingMessage, warmFunctions,
   type FollowupRow, type PendingAction, type TriageRow,
 } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
+import { TapNote } from '@/components/TapNote';
+import { useTap } from '@/lib/taps';
 
 type ScanResult = {
   candidates: number; needs_reply_without_draft: number; drafted: number; nudged?: number; prepared?: number;
@@ -25,6 +27,8 @@ export default function Approve() {
   const [unanswered, setUnanswered] = useState<FollowupRow[]>([]);
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState<string | null>(null); // id of the row being worked on
+  const checkTap = useTap('inbox_check');
+  const draftTap = useTap('draft');
   const [notice, setNotice] = useState<{ tone: 'info' | 'warn' | 'ok'; text: string } | null>(null);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
 
@@ -73,7 +77,7 @@ export default function Approve() {
     const r = await callFunction<ScanResult>('inbox-scan');
     setScanning(false);
     if (r.data?.busy) setNotice({ tone: 'info', text: 'A check is already running. New drafts will show here in a minute.' });
-    else if (r.error && !r.aiRestingUntil) setNotice({ tone: 'warn', text: `Couldn't check your inbox: ${r.error}` });
+    else if (r.error && !r.aiRestingUntil) setNotice({ tone: 'warn', text: errorText(r, 'Couldn’t check your inbox') });
     else if (r.aiRestingUntil || r.data?.ai_resting_until) setNotice({ tone: 'warn', text: restingMessage(r.aiRestingUntil ?? r.data!.ai_resting_until) });
     else if (r.data && r.data.drafted + (r.data.nudged ?? 0) > 0) {
       const n = r.data.drafted + (r.data.nudged ?? 0);
@@ -104,7 +108,7 @@ export default function Approve() {
     const r = await callFunction<{ actionId: string }>('draft-reply', kind === 'reply' ? { thread_id: threadId } : { nudge_thread_id: threadId });
     setBusy(null);
     if (r.aiRestingUntil) return setNotice({ tone: 'warn', text: restingMessage(r.aiRestingUntil) });
-    if (r.error) return setNotice({ tone: 'warn', text: `Couldn't draft: ${r.error}` });
+    if (r.error) return setNotice({ tone: 'warn', text: errorText(r, 'Couldn’t draft') });
     router.push({ pathname: '/draft', params: { id: r.data!.actionId } });
   };
 
@@ -121,12 +125,14 @@ export default function Approve() {
       <button
         type="button"
         onClick={scan}
-        disabled={scanning}
+        disabled={scanning || checkTap.blocked}
         className="flex h-10 w-fit items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-medium text-ink disabled:opacity-60"
       >
         <RefreshCw size={15} aria-hidden className={scanning ? 'animate-spin' : ''} />
         <span>{scanning ? 'Checking inbox…' : 'Check inbox'}</span>
       </button>
+      <TapNote tap={checkTap} what="Inbox checks" className="-mt-2" />
+      <TapNote tap={draftTap} what="Drafts on tap" className="-mt-2" />
       {checkedAt && !scanning ? (
         <p className="-mt-2 text-xs text-ink-soft">Last checked {emailTime(checkedAt)}. Checks every 30 min, 6:30 AM–12 AM.</p>
       ) : null}
@@ -207,7 +213,7 @@ export default function Approve() {
                 </div>
                 <button
                   type="button"
-                  disabled={busy !== null}
+                  disabled={busy !== null || draftTap.blocked}
                   onClick={() => draftNow(t.thread_id, 'reply')}
                   className="h-10 shrink-0 rounded-xl border border-line px-3 text-sm font-medium text-coral disabled:opacity-60"
                 >
@@ -234,7 +240,7 @@ export default function Approve() {
                 </div>
                 <button
                   type="button"
-                  disabled={busy !== null}
+                  disabled={busy !== null || draftTap.blocked}
                   onClick={() => draftNow(f.thread_id, 'nudge')}
                   className="h-10 shrink-0 rounded-xl border border-line px-3 text-sm font-medium text-coral disabled:opacity-60"
                 >
