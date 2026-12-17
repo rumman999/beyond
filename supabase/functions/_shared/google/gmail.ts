@@ -193,3 +193,22 @@ export async function getAttachment(token: string, messageId: string, attachment
   const r = await gfetch<{ data: string }>(token, `${API}/messages/${messageId}/attachments/${attachmentId}`);
   return base64UrlToBytes(r.data);
 }
+
+/** Subjects of emails he sent in the last N days (Re:/Fwd: removed, no duplicates): themes of his week. */
+export async function listSentSubjects(token: string, days = 7, max = 20): Promise<string[]> {
+  const q = encodeURIComponent(`in:sent newer_than:${days}d`);
+  const list = await gfetch<{ messages?: { id: string }[] }>(token, `${API}/messages?q=${q}&maxResults=${max}`);
+  const msgs = await Promise.all(
+    (list.messages ?? []).map((m) => gfetch<GmailMessage>(token, `${API}/messages/${m.id}?format=metadata&metadataHeaders=Subject`)),
+  );
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const m of msgs) {
+    const s = header(m, 'Subject').replace(/^\s*((re|fwd?|fw)\s*:\s*)+/i, '').trim().slice(0, 100);
+    if (s && !seen.has(s.toLowerCase())) {
+      seen.add(s.toLowerCase());
+      out.push(s);
+    }
+  }
+  return out;
+}
