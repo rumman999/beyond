@@ -27,7 +27,7 @@ const LOCK_MINUTES = 3; // a run takes well under the 150 s function limit
 Deno.serve(handle(async (req) => {
   // Called by the app (user session) or by the pg_cron schedule (shared secret).
   const fromCron = isCronRequest(req);
-  const user = fromCron ? await allowedUser() : await requireAllowedUser(req);
+  const user = fromCron ? await allowedUser(req) : await requireAllowedUser(req);
   if (!user) return { skipped: 'no connected user' };
 
   // One check at a time: a timed check and a tap at the same moment could draft the same email twice.

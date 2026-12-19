@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 // Shown when Google access has lapsed (revoked, password changed, or never connected).
 // Until he reconnects, Beyond can't read mail, calendar or Drive.
 export function GoogleBanner() {
-  const { signIn } = useAuth();
+  const { signIn, signOut, connectError } = useAuth();
   const [problem, setProblem] = useState<'reconnect' | 'missing' | null>(null);
 
   useEffect(() => {
@@ -16,6 +16,17 @@ export function GoogleBanner() {
     });
   }, []);
 
+  // Signed in with Google, but this account isn't allowed (no invite, or the link was used or expired).
+  if (connectError && /not allowed|invite/i.test(connectError)) {
+    return (
+      <section role="alert" className="flex flex-col gap-3 rounded-2xl border border-rose-line bg-rose p-4">
+        <p className="text-sm text-ink">{connectError}</p>
+        <button type="button" onClick={signOut} className="h-11 rounded-xl border border-line bg-surface text-sm font-semibold text-ink">
+          Sign out
+        </button>
+      </section>
+    );
+  }
   if (!problem) return null;
   return (
     <section role="alert" className="flex flex-col gap-3 rounded-2xl border border-rose-line bg-rose p-4">

@@ -103,3 +103,10 @@ Google connections, drafts and logs from development are **not** carried over.
 - **Read email** expands the card: the last message word for word (quoted history trimmed), earlier messages, attachment names, **Original look** and **Open in Gmail**. The draft review screen shows the same block above the reply.
 - Data comes from the read-only `email-view` function (Gmail only, no AI, last 3 messages). It only opens threads Beyond already tracks.
 - **Original look** renders the email's HTML in a sandboxed iframe (no scripts, strict CSP), after `safeEmailHtml` strips active content. Pictures stay off until he taps **Show images**; pasted (cid:) pictures show as a note.
+
+## People and invite links
+- **Allowlist:** `allowed_users` (owner + members). `is_allowed()` and every function check it. The first owner was copied from `app_config.allowed_email`; changing that column later does **not** change the owner.
+- **Invite:** Settings → People → **Invite someone** makes a one-time link (48 h; only a SHA-256 hash is stored). The person opens it, taps Continue with Google, and `google-connect` redeems it. Up to 5 open links. **Remove** takes away access; their data stays private to them.
+- **Each person** has their own Google connection, data, tap counters and notifications. Timers (`svc_people()`) run brief, inbox, money, ideas and the weekly report once per allowed, connected person, in their own timezone.
+- **Shared:** the AI keys and their free daily budget are shared by everyone. Two people means roughly half the AI each.
+- **Google:** the OAuth app must be **In production** (not Testing) for a new person to sign in. They see the "unverified app" screen once.

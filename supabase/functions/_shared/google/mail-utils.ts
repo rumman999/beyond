@@ -350,3 +350,15 @@ export function safeEmailHtml(raw: string): { html: string; hiddenImages: number
   const css = styles.replace(/@import[^;]*;/gi, '').replace(/expression\s*\(/gi, '(');
   return { html: (css ? `<style>${css}</style>` : '') + html, hiddenImages };
 }
+
+/** Gmail snippets come HTML-escaped ("I&#39;ll"): turn entities back into characters. */
+export function decodeEntities(text: string): string {
+  const named: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', hellip: '…', mdash: '—', ndash: '–' };
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+    if (e[0] === '#') {
+      const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
+    }
+    return named[e.toLowerCase()] ?? m;
+  });
+}

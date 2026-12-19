@@ -1,7 +1,7 @@
 // Gmail REST calls (Deno). Parsing/building lives in mail-utils.ts so it can be unit-tested.
 import { gfetch } from './client.ts';
 import {
-  attachmentList, fullText, safeEmailHtml,
+  attachmentList, decodeEntities, fullText, safeEmailHtml,
   base64UrlToBytes, buildReplyRaw, clampTokens, followupCandidate, header, isReplyCandidate, messageText, parseAddress, parseAddressList,
   stripQuotedAndSignature, theyReplied, type FollowupCandidate, type GmailMessage,
 } from './mail-utils.ts';
@@ -31,7 +31,7 @@ export async function listReplyCandidates(token: string, myEmail: string, max = 
         fromName: from.name,
         fromEmail: from.email,
         subject: header(last, 'Subject') || '(no subject)',
-        snippet: (last.snippet ?? '').slice(0, 300),
+        snippet: decodeEntities(last.snippet ?? '').slice(0, 300),
         receivedAt: new Date(Number(last.internalDate ?? Date.now())).toISOString(),
       };
     });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   attachmentList,
+  decodeEntities,
   fullText,
   safeEmailHtml,
   base64UrlDecode,
@@ -175,4 +176,11 @@ describe('attachmentList and fullText', () => {
   };
   it('lists real attachments only', () => expect(attachmentList(msg)).toEqual([{ name: 'invoice.pdf', size: 1200 }]));
   it('keeps their words, drops the quoted history', () => expect(fullText(msg)).toBe('Can we meet Tuesday?'));
+});
+
+describe('decodeEntities', () => {
+  it('turns Gmail snippet escapes back into characters', () => {
+    expect(decodeEntities('I&#39;ll skip &quot;Friday&quot; &amp; call &#x2014; ok&hellip;')).toBe('I\'ll skip "Friday" & call — ok…');
+    expect(decodeEntities('5 &lt; 6 &unknown;')).toBe('5 < 6 &unknown;');
+  });
 });

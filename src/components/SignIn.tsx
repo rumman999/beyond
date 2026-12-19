@@ -1,4 +1,5 @@
 import { useAuth } from '@/lib/auth';
+import { pendingInvite } from '@/lib/invite';
 import { supabaseConfigured } from '@/lib/supabase';
 
 export function SignIn() {
@@ -12,6 +13,11 @@ export function SignIn() {
           Briefings, drafted replies and follow-ups from your Gmail, Calendar and Drive. Nothing is sent without your tap.
         </p>
       </div>
+      {pendingInvite() ? (
+        <p className="rounded-xl border border-rose-line bg-rose p-4 text-sm text-ink">
+          You’ve been invited to Beyond. Continue with the Google account you want to use it with.
+        </p>
+      ) : null}
       {supabaseConfigured ? (
         <button
           type="button"

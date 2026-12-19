@@ -8,7 +8,7 @@ import { withTap } from '../_shared/taps.ts';
 
 Deno.serve(handle(async (req) => {
   const fromCron = isCronRequest(req);
-  const user = fromCron ? await allowedUser() : await requireAllowedUser(req);
+  const user = fromCron ? await allowedUser(req) : await requireAllowedUser(req);
   if (!user) return { skipped: 'no connected user' };
   const body = await req.json().catch(() => ({}));
 

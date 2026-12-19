@@ -1,7 +1,10 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { appUrl, GOOGLE_SCOPES } from './config';
+import { captureInvite, clearInvite, pendingInvite } from './invite';
 import { supabase, supabaseConfigured } from './supabase';
+
+captureInvite();
 
 type AuthState = {
   session: Session | null;
@@ -35,8 +38,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const refreshToken = next.provider_refresh_token;
         // Defer: calling Supabase inside this callback can deadlock the auth lock.
         setTimeout(async () => {
-          const { error } = await supabase.functions.invoke('google-connect', { body: { refresh_token: refreshToken } });
+          const invite = pendingInvite();
+          const { error } = await supabase.functions.invoke('google-connect', { body: { refresh_token: refreshToken, invite: invite ?? undefined } });
           setConnectError(error ? await readFunctionError(error) : null);
+          if (!error && invite) clearInvite();
         }, 0);
       }
     });

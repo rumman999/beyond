@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { AiBudgetCard } from '@/components/AiBudgetCard';
 import { AppearanceCard } from '@/components/AppearanceCard';
 import { NotificationsCard } from '@/components/NotificationsCard';
+import { PeopleCard } from '@/components/PeopleCard';
 import { TopicsCard } from '@/components/TopicsCard';
 import { Card, Screen } from '@/components/Screen';
 import { readFunctionError, useAuth } from '@/lib/auth';
@@ -93,6 +94,8 @@ export default function Settings() {
           </button>
         )}
       </Card>
+
+      <PeopleCard />
 
       <NotificationsCard />
 
