@@ -78,7 +78,7 @@ export type PendingAction = {
   origin: string;
   created_at: string;
   /** From email_triage: when the email arrived and why the AI picked it. */
-  email?: { received_at: string; reason: string | null; priority: number | null };
+  email?: { received_at: string; reason: string | null; priority: number | null; gist?: string | null; snippet?: string | null };
   /** From followups (nudges only): when he sent the email that got no answer. */
   followup?: { sent_at: string };
 };
@@ -245,3 +245,26 @@ export function inDays(date: string): string {
 
 export const shortDate = (date: string) =>
   new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+// ---- reading an email in the app ----
+
+export type EmailViewMessage = {
+  from_name: string; from_email: string; mine: boolean; date: string;
+  text: string; html: string | null; hidden_images: number; attachments: { name: string; size: number }[];
+};
+export type EmailView = { thread_id: string; subject: string; total: number; gmail_url: string; messages: EmailViewMessage[] };
+
+const emailCache = new Map<string, Promise<ApiResult<EmailView>>>();
+
+/** One thread for reading (cached for the session, so reopening a card is instant). */
+export function getEmailView(threadId: string): Promise<ApiResult<EmailView>> {
+  let p = emailCache.get(threadId);
+  if (!p) {
+    p = callFunction<EmailView>('email-view', { thread_id: threadId }).then((r) => {
+      if (r.error) emailCache.delete(threadId); // try again next time
+      return r;
+    });
+    emailCache.set(threadId, p);
+  }
+  return p;
+}

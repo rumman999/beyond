@@ -1,6 +1,7 @@
 // Gmail REST calls (Deno). Parsing/building lives in mail-utils.ts so it can be unit-tested.
 import { gfetch } from './client.ts';
 import {
+  attachmentList, fullText, safeEmailHtml,
   base64UrlToBytes, buildReplyRaw, clampTokens, followupCandidate, header, isReplyCandidate, messageText, parseAddress, parseAddressList,
   stripQuotedAndSignature, theyReplied, type FollowupCandidate, type GmailMessage,
 } from './mail-utils.ts';
@@ -211,4 +212,48 @@ export async function listSentSubjects(token: string, days = 7, max = 20): Promi
     }
   }
   return out;
+}
+
+export type ViewMessage = {
+  from_name: string; from_email: string; mine: boolean; date: string;
+  text: string; html: string | null; hidden_images: number; attachments: { name: string; size: number }[];
+};
+
+/** The last 3 messages of a thread for reading in the app: exact words, safe HTML, attachment names. */
+export async function getThreadForView(token: string, threadId: string, myEmail: string) {
+  const t = await gfetch<Thread>(token, `${API}/threads/${threadId}?format=full`);
+  const me = myEmail.toLowerCase();
+  const messages: ViewMessage[] = t.messages.slice(-3).map((m) => {
+    const from = parseAddress(header(m, 'From'));
+    const rawHtml = findHtml(m);
+    const safe = rawHtml ? safeEmailHtml(rawHtml) : null;
+    return {
+      from_name: from.name, from_email: from.email, mine: from.email === me,
+      date: new Date(Number(m.internalDate ?? Date.now())).toISOString(),
+      text: fullText(m),
+      html: safe ? safe.html.slice(0, 300_000) : null,
+      hidden_images: safe?.hiddenImages ?? 0,
+      attachments: attachmentList(m),
+    };
+  });
+  return {
+    thread_id: threadId,
+    subject: header(t.messages[0], 'Subject') || '(no subject)',
+    total: t.messages.length,
+    gmail_url: `https://mail.google.com/mail/u/0/#all/${threadId}`,
+    messages,
+  };
+}
+
+function findHtml(m: GmailMessage): string | null {
+  const walk = (p?: GmailMessage['payload']): string | null => {
+    if (!p) return null;
+    if (p.mimeType === 'text/html' && p.body?.data) return new TextDecoder().decode(base64UrlToBytes(p.body.data));
+    for (const c of p.parts ?? []) {
+      const hit = walk(c);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return walk(m.payload);
 }

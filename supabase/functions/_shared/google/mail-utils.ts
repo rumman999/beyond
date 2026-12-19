@@ -303,3 +303,50 @@ export function theyReplied(messages: GmailMessage[], myEmail: string): boolean 
   if (!last) return false;
   return parseAddress(header(last, 'From')).email !== myEmail.toLowerCase() && !(last.labelIds ?? []).includes('SENT');
 }
+
+// ---- reading an email in the app (Approve cards, draft review) ----
+
+/** Their words, as written: quoted history and signature trimmed, capped at 20k characters. */
+export function fullText(msg: GmailMessage): string {
+  const raw = messageText(msg).replace(/\r\n/g, '\n');
+  const clean = stripQuotedAndSignature(raw).trim();
+  return (clean || raw.trim()).slice(0, 20_000);
+}
+
+/** Named attachments (not inline pictures), for a list he can see. */
+export function attachmentList(msg: GmailMessage): { name: string; size: number }[] {
+  const out: { name: string; size: number }[] = [];
+  const walk = (p?: GmailPart) => {
+    if (!p) return;
+    const inline = !!header(p, 'Content-ID') || /^inline/i.test(header(p, 'Content-Disposition'));
+    if (p.filename && p.body?.attachmentId && !(inline && p.mimeType?.startsWith('image/'))) {
+      out.push({ name: p.filename, size: p.body.size ?? 0 });
+    }
+    for (const c of p.parts ?? []) walk(c);
+  };
+  walk(msg.payload);
+  return out;
+}
+
+/**
+ * The email's HTML made inert for showing in a sandboxed iframe (the sandbox and a strict CSP are the main
+ * protection; this removes active parts as a second layer). Pictures pasted into the email (cid:) can't be
+ * shown without downloading them, so they become a small note.
+ */
+export function safeEmailHtml(raw: string): { html: string; hiddenImages: number } {
+  let hiddenImages = 0;
+  const styles = [...raw.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n');
+  const bodyMatch = raw.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+  let html = bodyMatch ? bodyMatch[1] : raw.replace(/<head[\s\S]*?<\/head>/i, '');
+  html = html
+    .replace(/<(script|iframe|object|embed|frameset|frame|applet|svg|math|template|noscript|style)\b[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<\/?(script|iframe|object|embed|frameset|frame|applet|form|input|button|select|textarea|link|meta|base|html|head|body)\b[^>]*>/gi, '')
+    .replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s+(href|src|action|formaction|background|xlink:href)\s*=\s*("|')\s*(javascript|vbscript|data:text\/html)[\s\S]*?\2/gi, ' $1="#"')
+    .replace(/<img\b[^>]*\bsrc\s*=\s*("|')cid:[^"']*\1[^>]*>/gi, () => {
+      hiddenImages++;
+      return '<span style="display:inline-block;padding:2px 6px;border:1px dashed #bbb;border-radius:4px;color:#888;font-size:12px">picture</span>';
+    });
+  const css = styles.replace(/@import[^;]*;/gi, '').replace(/expression\s*\(/gi, '(');
+  return { html: (css ? `<style>${css}</style>` : '') + html, hiddenImages };
+}

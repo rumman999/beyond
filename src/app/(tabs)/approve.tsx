@@ -12,6 +12,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { TapNote } from '@/components/TapNote';
 import { useTap } from '@/lib/taps';
+import { EmailPeek } from '@/components/EmailPeek';
 
 type ScanResult = {
   candidates: number; needs_reply_without_draft: number; drafted: number; nudged?: number; prepared?: number;
@@ -31,6 +32,7 @@ export default function Approve() {
   const draftTap = useTap('draft');
   const [notice, setNotice] = useState<{ tone: 'info' | 'warn' | 'ok'; text: string } | null>(null);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null); // the one card showing its email
 
   const load = useCallback(async () => {
     const [{ data: acts, error: e1 }, { data: tri, error: e2 }, { data: st }, { data: fol }] = await Promise.all([
@@ -51,7 +53,7 @@ export default function Approve() {
     if (list.length) {
       const ids = list.map((a) => a.id);
       const [{ data: info }, { data: fu }] = await Promise.all([
-        supabase.from('email_triage').select('action_id, received_at, reason, priority').in('action_id', ids),
+        supabase.from('email_triage').select('action_id, received_at, reason, priority, gist, snippet').in('action_id', ids),
         supabase.from('followups').select('action_id, sent_at').in('action_id', ids),
       ]);
       const byAction = new Map((info ?? []).map((i) => [i.action_id as string, i]));
@@ -152,7 +154,7 @@ export default function Approve() {
             <EventCard key={a.id} action={a} busy={busy === a.id} onDecide={(d) => decide(a, d)} />
           ) : (
             <article key={a.id} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
-              <div className="flex min-w-0 flex-col gap-1">
+              <div className="flex min-w-0 cursor-pointer flex-col gap-1" onClick={() => setOpenId(openId === a.id ? null : a.id)}>
                 <div className="flex items-center gap-2">
                   <h3 className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{a.payload.toName}</h3>
                   {a.type === 'email_nudge' ? (
@@ -167,8 +169,24 @@ export default function Approve() {
                   ) : null}
                 </div>
                 <p className="truncate text-sm text-ink-soft">{a.payload.subject}</p>
+                {a.type !== 'email_nudge' && (a.email?.gist || a.email?.snippet) ? (
+                  <p className="line-clamp-2 text-sm text-ink"><span className="font-medium text-ink-soft">They wrote: </span>{a.email.gist || a.email.snippet}</p>
+                ) : null}
               </div>
-              <p className="line-clamp-2 text-sm leading-6 text-ink">{a.payload.body.replace(/\s+/g, ' ')}</p>
+              {a.payload.threadId ? (
+                <div className="-my-1">
+                  <EmailPeek
+                    threadId={a.payload.threadId}
+                    open={openId === a.id}
+                    onToggle={() => setOpenId(openId === a.id ? null : a.id)}
+                    label={openId === a.id ? 'Hide' : a.type === 'email_nudge' ? 'Read your email' : 'Read email'}
+                  />
+                </div>
+              ) : null}
+              <div className="flex flex-col gap-1 rounded-xl bg-bg p-3">
+                <p className="text-xs font-semibold text-ink-soft">Your reply</p>
+                <p className="line-clamp-2 text-sm leading-6 text-ink">{a.payload.body.replace(/\s+/g, ' ')}</p>
+              </div>
               <div className="grid grid-cols-[auto_1fr_1.4fr] items-center gap-2">
                 <button
                   type="button"

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  attachmentList,
+  fullText,
+  safeEmailHtml,
   base64UrlDecode,
   base64UrlEncode,
   buildReplyRaw,
@@ -144,4 +147,32 @@ describe('calendar mail', () => {
   it('keeps normal mail about invitations', () => {
     expect(isReplyCandidate([msg('Azneef <a@x.com>', { Subject: 'Re: your invitation to speak' })], ME)).toBe(true);
   });
+});
+
+describe('safeEmailHtml', () => {
+  it('removes active content and keeps the text', () => {
+    const raw = '<html><head><meta http-equiv="refresh" content="0;url=x"><style>p{color:red}</style><script>alert(1)</script></head>'
+      + '<body onload="x()"><p onclick=\'steal()\'>Hello <a href="javascript:alert(1)">there</a></p>'
+      + '<img src="x" onerror="alert(1)"><form action="https://evil"><input name="pw"></form><iframe src="https://evil"></iframe>'
+      + '<img src="cid:logo123"></body></html>';
+    const { html, hiddenImages } = safeEmailHtml(raw);
+    expect(html).not.toMatch(/script|onerror|onclick|onload|javascript:|<form|<input|<iframe|http-equiv/i);
+    expect(html).toContain('Hello');
+    expect(html).toContain('p{color:red}');
+    expect(hiddenImages).toBe(1);
+  });
+});
+
+describe('attachmentList and fullText', () => {
+  const b64 = (s: string) => btoa(s).replace(/\+/g, '-').replace(/\//g, '_');
+  const msg = {
+    id: '1', threadId: 't',
+    payload: { mimeType: 'multipart/mixed', parts: [
+      { mimeType: 'text/plain', body: { data: b64('Can we meet Tuesday?\n\nOn Mon, X wrote:\n> old stuff') } },
+      { mimeType: 'application/pdf', filename: 'invoice.pdf', body: { attachmentId: 'a1', size: 1200 } },
+      { mimeType: 'image/png', filename: 'logo.png', headers: [{ name: 'Content-ID', value: '<logo>' }], body: { attachmentId: 'a2', size: 50 } },
+    ] },
+  };
+  it('lists real attachments only', () => expect(attachmentList(msg)).toEqual([{ name: 'invoice.pdf', size: 1200 }]));
+  it('keeps their words, drops the quoted history', () => expect(fullText(msg)).toBe('Can we meet Tuesday?'));
 });

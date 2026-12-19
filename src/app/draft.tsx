@@ -7,6 +7,7 @@ import { callFunction, errorText, daysSince, emailTime, restingMessage, type Pen
 import { supabase } from '@/lib/supabase';
 import { TapNote } from '@/components/TapNote';
 import { useTap } from '@/lib/taps';
+import { EmailPeek } from '@/components/EmailPeek';
 
 // Static export: the draft id comes in as ?id=… rather than a dynamic route segment.
 export default function Draft() {
@@ -105,8 +106,17 @@ export default function Draft() {
             </label>
           </div>
 
+          {action.payload.threadId ? (
+            <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-4">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
+                {action.type === 'email_nudge' ? 'Your email' : 'Their email'}
+              </h2>
+              <EmailPeek threadId={action.payload.threadId} open clamp />
+            </section>
+          ) : null}
+
           <label className="flex flex-col gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Message · tap to edit</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Your reply · tap to edit</span>
             <textarea
               value={body}
               onChange={(e) => setBody(e.target.value)}

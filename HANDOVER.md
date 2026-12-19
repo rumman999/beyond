@@ -97,3 +97,9 @@ Google connections, drafts and logs from development are **not** carried over.
 - **Numbers:** `app_config.tap_limits` (JSON: `day`, `gap` in seconds, `strong`). Change them with SQL; no deploy needed. Counters are in `tap_usage` (per local day, cleared after 30 days).
 - **Defaults per day:** ideas 3 · comment replies 30 · email drafts/rewrites 40 · commands 60 · voice 30 · Logbook AI reads 50 · brief remakes 3 · weekly report remakes 3 · inbox checks 10 (2 min apart) · receipt checks 6 (2 min apart) · test notifications 10.
 - A run that fails gives its tap back. The app shows "N left today" only when 3 or fewer are left.
+
+## Reading an email before replying
+- Each Approve card shows **"They wrote:"**, a one-sentence gist (`email_triage.gist`) written in the same AI call that sorts the inbox, so there's no extra AI cost. Older rows fall back to Gmail's snippet.
+- **Read email** expands the card: the last message word for word (quoted history trimmed), earlier messages, attachment names, **Original look** and **Open in Gmail**. The draft review screen shows the same block above the reply.
+- Data comes from the read-only `email-view` function (Gmail only, no AI, last 3 messages). It only opens threads Beyond already tracks.
+- **Original look** renders the email's HTML in a sandboxed iframe (no scripts, strict CSP), after `safeEmailHtml` strips active content. Pictures stay off until he taps **Show images**; pasted (cid:) pictures show as a note.
